@@ -17,6 +17,7 @@ from src.voice.turns import (
     TurnOutcome,
     heard_answer,
     preamble,
+    unheard,
     spoken_answer,
 )
 
@@ -49,6 +50,13 @@ class TestPreamble:
     def test_securities_line_never_depends_on_the_filler_switch(self):
         assert preamble(_verdict("portfolio"), filler=False) == [SECURITIES_LINE]
 
+    def test_lines_already_said_this_call_are_left_out(self):
+        """Once per call: a second market question starts with the answer."""
+        first = preamble(_verdict("market_analysis", ["AAPL"]))
+        assert preamble(_verdict("market_analysis", ["MSFT"]), said=set(first)) == []
+        # Another route still gets its own filler, but not the securities line again.
+        assert preamble(_verdict("portfolio"), said=set(first)) == [FILLERS["portfolio"]]
+
     def test_nothing_for_refusals_or_an_unknown_route(self):
         assert preamble(_verdict("market_analysis", on_topic=False)) == []
         assert preamble(None) == []
@@ -58,6 +66,15 @@ def test_heard_answer_drops_the_preamble():
     spoken = f"{FILLERS['market_analysis']} {SECURITIES_LINE} Apple is trading  around"
     assert heard_answer(spoken) == "Apple is trading around"
     assert heard_answer(SECURITIES_LINE) == ""
+
+
+def test_unheard_lists_preamble_lines_the_caller_never_heard_in_full():
+    """An interrupted item keeps only what played, so a cut line is missing or partial in it."""
+    filler, lines = FILLERS["market_analysis"], [FILLERS["market_analysis"], SECURITIES_LINE]
+    assert unheard(lines, "") == lines
+    assert unheard(lines, f"{filler} This isn't a") == [SECURITIES_LINE]
+    assert unheard(lines, f"{filler}{SECURITIES_LINE}Apple is") == []  # cut during the answer
+    assert unheard(lines, f"{filler}  {SECURITIES_LINE}") == []
 
 
 async def _speak(items, *, notice=0.05, abandon=0.15, failed=lambda: False, delay=0.0, discreet=False):

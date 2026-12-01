@@ -237,6 +237,45 @@ async def test_the_filler_is_flushed_before_the_answer(graph, monkeypatch):
     assert items[0] == FILLERS["goal_planning"] and isinstance(items[1], FlushSentinel)
 
 
+async def test_the_preamble_is_said_once_per_call(graph, monkeypatch):
+    from src.voice.prefetch import FILLERS
+
+    monkeypatch.setattr(worker, "FILLER", True)
+    graph.update(answer="Apple is up today.", agent="market_analysis", verdict_agent="market_analysis",
+                 tickers=["AAPL"])
+    agent = _agent()
+    assert SECURITIES_LINE in await _say("how is apple doing", agent)
+    second = await _say("and microsoft", agent)
+    assert SECURITIES_LINE not in second and FILLERS["market_analysis"] not in second
+    assert SECURITIES_LINE in await _say("how is apple doing", _agent())  # a new call says it again
+
+
+async def test_a_preamble_line_cut_off_is_said_again_next_turn(graph, monkeypatch):
+    """Counted as said only once heard in full: the caller cut in during the securities line."""
+    from src.voice.prefetch import FILLERS
+
+    monkeypatch.setattr(worker, "FILLER", True)
+    graph.update(answer="Apple is up today.", agent="market_analysis", verdict_agent="market_analysis",
+                 tickers=["AAPL"])
+    agent = _agent()
+    await _say("how is apple doing", agent)
+    agent.note_interrupted(f"{FILLERS['market_analysis']} This isn't a")  # what LiveKit kept of the item
+    second = await _say("and microsoft", agent)
+    assert SECURITIES_LINE in second and FILLERS["market_analysis"] not in second
+
+
+async def test_an_answer_cut_off_keeps_its_preamble_said(graph, monkeypatch):
+    from src.voice.prefetch import FILLERS
+
+    monkeypatch.setattr(worker, "FILLER", True)
+    graph.update(answer="Apple is up today.", agent="market_analysis", verdict_agent="market_analysis",
+                 tickers=["AAPL"])
+    agent = _agent()
+    await _say("how is apple doing", agent)
+    agent.note_interrupted(f"{FILLERS['market_analysis']}{SECURITIES_LINE}Apple is")
+    assert SECURITIES_LINE not in await _say("and microsoft", agent)
+
+
 async def test_a_final_transcript_is_classified_at_once(graph, monkeypatch):
     """Not queued behind an interim's call: the final wording exists only at the end."""
     import asyncio

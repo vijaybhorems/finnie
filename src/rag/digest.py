@@ -1,7 +1,7 @@
 """Knowledge-base digest for the shared, cached system prompt.
 
 Every agent's system prompt opens with the same block so that one prompt-cache
-entry serves all six agents. That block must clear the model's minimum
+entry serves all seven agents. That block must clear the model's minimum
 cacheable length (1,024 tokens on Claude Sonnet 5) or it is silently never
 cached. This digest — a table of contents of Finnie's knowledge base, built
 from the articles themselves — is most of that block, and it also tells each

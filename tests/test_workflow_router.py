@@ -53,6 +53,14 @@ class TestRouterNode:
         assert result["next_agent"] == AgentType.TAX_EDUCATION
 
     @patch("src.workflow.router.get_llm")
+    def test_routes_briefing(self, mock_get_llm):
+        mock_llm = MagicMock()
+        mock_llm.invoke.return_value = MagicMock(content='{"agent": "briefing", "reasoning": "a rundown"}')
+        mock_get_llm.return_value = mock_llm
+
+        assert router_node(self._make_state("Brief me"))["next_agent"] == AgentType.BRIEFING
+
+    @patch("src.workflow.router.get_llm")
     def test_fallback_on_json_parse_error(self, mock_get_llm):
         mock_llm = MagicMock()
         mock_llm.invoke.return_value = MagicMock(content="Sorry I cannot route this")

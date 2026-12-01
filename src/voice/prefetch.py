@@ -19,6 +19,7 @@ FILLERS: dict[str, str] = {
     "news_synthesizer": "Let me look at the latest news.",
     "goal_planning": "Let me work through that.",
     "portfolio": "Let me take a look.",
+    "briefing": "Let me pull together your briefing.",
     # None for finance_qa and tax_education: they fetch nothing, and their first
     # sentence lands ~1.3 s after the verdict. Testers heard "Let me explain." and
     # "Here's how that works." as padding (2026-11), so those turns wait instead.

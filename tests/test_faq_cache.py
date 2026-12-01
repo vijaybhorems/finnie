@@ -182,6 +182,16 @@ class TestCacheNodes:
         faq_cache_write_node(state)
         assert self.cache.get("What is a P/E ratio?") is not None
 
+    def test_never_writes_a_briefing(self):
+        """A briefing is about this user's holdings and today's market."""
+        state = _state("Brief me")
+        state.next_agent = AgentType.BRIEFING
+        state.needs_macro = False
+        state.final_response = "Markets rose..."
+
+        faq_cache_write_node(state)
+        assert self.cache.get("Brief me") is None
+
     def test_never_writes_an_answer_about_a_named_company(self):
         """Even when the live lookup failed, the answer is about something that changes."""
         state = _state("Should I care about the Anthropic IPO?", query_companies=["Anthropic"])

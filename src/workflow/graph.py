@@ -1,4 +1,4 @@
-"""LangGraph workflow — wires router + 6 agents into a state graph."""
+"""LangGraph workflow — wires router + 7 agents into a state graph."""
 from __future__ import annotations
 
 from functools import lru_cache
@@ -7,6 +7,7 @@ from typing import Any, Iterator, Optional
 from langchain_core.messages import BaseMessage, BaseMessageChunk, HumanMessage
 from langgraph.graph import END, START, StateGraph
 
+from src.agents.briefing_agent import BriefingAgent
 from src.agents.finance_qa_agent import FinanceQAAgent
 from src.agents.goal_planning_agent import GoalPlanningAgent
 from src.agents.market_analysis_agent import MarketAnalysisAgent
@@ -43,6 +44,7 @@ def _get_agent(agent_type: AgentType):
             AgentType.GOAL_PLANNING: GoalPlanningAgent,
             AgentType.NEWS_SYNTHESIZER: NewsSynthesizerAgent,
             AgentType.TAX_EDUCATION: TaxEducationAgent,
+            AgentType.BRIEFING: BriefingAgent,
         }
         _AGENTS[agent_type] = factories[agent_type]()
     return _AGENTS[agent_type]
@@ -74,6 +76,10 @@ def tax_education_node(state: FinnieState) -> dict:
     return _get_agent(AgentType.TAX_EDUCATION).run(state)
 
 
+def briefing_node(state: FinnieState) -> dict:
+    return _get_agent(AgentType.BRIEFING).run(state)
+
+
 # ── Routing logic ─────────────────────────────────────────────────────────────
 
 # Agent display name (AIMessage.name) -> node key, for redrawing saved chats.
@@ -84,6 +90,7 @@ AGENT_NAMES: dict[str, str] = {
     GoalPlanningAgent.name: "goal_planning",
     NewsSynthesizerAgent.name: "news_synthesizer",
     TaxEducationAgent.name: "tax_education",
+    BriefingAgent.name: "briefing",
 }
 
 AGENT_NODES = [
@@ -93,6 +100,7 @@ AGENT_NODES = [
     "goal_planning",
     "news_synthesizer",
     "tax_education",
+    "briefing",
 ]
 
 _AGENT_NODE_MAP = {
@@ -102,6 +110,7 @@ _AGENT_NODE_MAP = {
     AgentType.GOAL_PLANNING: "goal_planning",
     AgentType.NEWS_SYNTHESIZER: "news_synthesizer",
     AgentType.TAX_EDUCATION: "tax_education",
+    AgentType.BRIEFING: "briefing",
 }
 
 
@@ -156,6 +165,7 @@ def build_graph(persistent: bool = False):
     graph.add_node("goal_planning", goal_planning_node)
     graph.add_node("news_synthesizer", news_synthesizer_node)
     graph.add_node("tax_education", tax_education_node)
+    graph.add_node("briefing", briefing_node)
 
     # Classification: merged single call, or the legacy guardrail → router pair.
     if use_merged:

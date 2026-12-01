@@ -21,6 +21,7 @@ Available agents:
 - goal_planning: Financial goal setting (retirement planning, savings goals, projections, risk-based planning, FIRE)
 - news_synthesizer: Financial news (current events, earnings, economic news, market-moving events, SEC filings)
 - tax_education: Tax concepts (capital gains, 401k, IRA, Roth, HSA, tax-loss harvesting, account types)
+- briefing: A personal rundown of the user's own holdings and the market together ("brief me", "catch me up", "my morning update")
 
 Respond with ONLY a JSON object in this exact format:
 {
@@ -37,6 +38,7 @@ Examples:
 - "How does a Roth IRA work?" → tax_education
 - "Should I do tax-loss harvesting?" → tax_education
 - "What's RSI showing for Tesla?" → market_analysis
+- "Brief me on my stocks and the market" → briefing
 """
 
 
@@ -78,6 +80,7 @@ def router_node(state: FinnieState) -> dict[str, Any]:
             "goal_planning": AgentType.GOAL_PLANNING,
             "news_synthesizer": AgentType.NEWS_SYNTHESIZER,
             "tax_education": AgentType.TAX_EDUCATION,
+            "briefing": AgentType.BRIEFING,
         }
         next_agent = agent_map.get(agent_str, AgentType.FINANCE_QA)
         logger.info("router_decision", agent=next_agent.value, reasoning=reasoning)

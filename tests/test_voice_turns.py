@@ -29,6 +29,7 @@ def _verdict(agent: str, tickers=(), on_topic=True):
 class TestPreamble:
     @pytest.mark.parametrize("agent,tickers", [
         ("market_analysis", ()), ("market_analysis", ["AAPL"]), ("portfolio", ()), ("news_synthesizer", ["TSLA"]),
+        ("briefing", ()),
     ])
     def test_securities_line_on_specific_securities(self, agent, tickers):
         lines = preamble(_verdict(agent, tickers))
@@ -46,6 +47,9 @@ class TestPreamble:
     def test_qa_and_tax_turns_start_with_the_answer(self, agent):
         """Nothing to fetch, so no filler: testers heard "Let me explain." as padding."""
         assert preamble(_verdict(agent)) == []
+
+    def test_a_briefing_starts_with_its_filler_then_the_securities_line(self):
+        assert preamble(_verdict("briefing")) == ["Let me pull together your briefing.", SECURITIES_LINE]
 
     def test_securities_line_never_depends_on_the_filler_switch(self):
         assert preamble(_verdict("portfolio"), filler=False) == [SECURITIES_LINE]

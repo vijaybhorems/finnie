@@ -34,6 +34,7 @@ _AGENT_LABELS = {
     "goal_planning": "🎯 Goal Planning",
     "news_synthesizer": "📰 News Synthesis",
     "tax_education": "🧾 Tax Education",
+    "briefing": "🗞️ Briefing",
     "error": "⚠️ Error",
 }
 
@@ -44,11 +45,11 @@ _QUICK_PROMPTS = [
     ("📐", "What is a P/E ratio?"),
     ("📈", "How does compound interest work?"),
     ("🧾", "Explain the difference between Roth and Traditional IRA"),
-    ("🗓️", "What is dollar-cost averaging?"),
     ("🌱", "How should a beginner start investing?"),
     ("🧺", "What are index funds?"),
     ("✂️", "Explain tax-loss harvesting"),
     ("📰", "What's happening in the market today?"),
+    ("🗞️", "Brief me on my portfolio and the market"),
 ]
 
 _USER_AVATAR = ":material/person:"

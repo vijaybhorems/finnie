@@ -47,6 +47,21 @@ class TestRouting:
         assert result["next_agent"] == AgentType.PORTFOLIO
         assert result["needs_macro"] is False
 
+    def test_routes_to_briefing(self):
+        verdict = Verdict(on_topic=True, agent="briefing", needs_macro=False, reason="rundown")
+        with patch("src.workflow.classify.get_llm", return_value=_mock_llm(verdict)):
+            result = classify_node(_make_state("Brief me on my stocks and the market"))
+        assert result["next_agent"] == AgentType.BRIEFING
+
+    def test_every_route_has_a_graph_node(self):
+        from typing import get_args
+
+        from src.workflow.classify import _AGENT_MAP, _AGENT_NAMES
+        from src.workflow.graph import _AGENT_NODE_MAP, AGENT_NODES
+
+        assert set(get_args(_AGENT_NAMES)) == set(_AGENT_MAP) == set(AGENT_NODES)
+        assert set(_AGENT_NODE_MAP.values()) == set(AGENT_NODES)
+
     def test_propagates_needs_macro(self):
         verdict = Verdict(on_topic=True, agent="finance_qa", needs_macro=True, reason="rates")
         with patch("src.workflow.classify.get_llm", return_value=_mock_llm(verdict)):

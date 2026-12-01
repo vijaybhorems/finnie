@@ -16,6 +16,7 @@ class AgentType(str, Enum):
     GOAL_PLANNING = "goal_planning"
     NEWS_SYNTHESIZER = "news_synthesizer"
     TAX_EDUCATION = "tax_education"
+    BRIEFING = "briefing"
     ROUTER = "router"
     OUT_OF_SCOPE = "out_of_scope"
     # A bare "stop" / "wait" / "never mind": a short acknowledgement, no agent.

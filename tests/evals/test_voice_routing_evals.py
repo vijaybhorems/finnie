@@ -84,6 +84,13 @@ VOICE_ROUTING_CASES = [
     ("what is the twenty twenty four four oh one k contribution limit", AgentType.TAX_EDUCATION),
     ("how does an h s a work for investing", AgentType.TAX_EDUCATION),
     ("whats the wash sale rule", AgentType.TAX_EDUCATION),
+
+    ("brief me on my stocks and the market", AgentType.BRIEFING),
+    ("catch me up on whats going on with my investments today", AgentType.BRIEFING),
+    ("um give me my morning market update", AgentType.BRIEFING),
+    ("whats happening with my portfolio and the markets today", AgentType.BRIEFING),
+    ("how diversified is my portfolio", AgentType.PORTFOLIO),
+    ("whats the s and p five hundred doing right now", AgentType.MARKET_ANALYSIS),
 ]
 
 # FOLLOW_UP_CASES, spoken. The previous turn is what the graph saved: the
@@ -138,6 +145,7 @@ ANSWER_CASES = [
      AgentType.GOAL_PLANNING, None),
     ("how does a roth i r a work", AgentType.TAX_EDUCATION, None),
     ("what happened in the market today", AgentType.NEWS_SYNTHESIZER, None),
+    ("brief me on my stocks and the market", AgentType.BRIEFING, {"portfolio": PORTFOLIO}),
 ]
 MAX_WORDS = 90  # the voice prompt asks for about 60
 _MARKDOWN = re.compile(r"(\*\*|__|^#{1,6}\s|^\s*[-*+]\s|^\s*\d+[.)]\s|\]\(|```|\|)", re.MULTILINE)

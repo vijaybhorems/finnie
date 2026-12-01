@@ -3,7 +3,7 @@
 Prompts live in this directory as Markdown so they can be reviewed, diffed and
 counted in isolation from the code that assembles them.
 
-  finnie_core.md   Shared by all six agents: persona, guidelines, how to use the
+  finnie_core.md   Shared by all seven agents: persona, guidelines, how to use the
                    request context. Opens every system prompt.
   <agent>.md       One per agent: that agent's task instructions.
 

@@ -67,7 +67,7 @@ Postgres + pgvector: knowledge base, FAQ cache, chat threads, user data, memorie
 | Tracing/Observability | Arize Phoenix + OpenInference |
 | Deployment | Docker Compose / Google Cloud Run + Cloud SQL |
 
-**Model configuration:** the reasoning model is set via `llm.model` in `config.yaml` (default `claude-sonnet-5`), and is shared by the classifier, the memory extractor and all six agents. `src/core/llm.py` only sends the `temperature` sampling parameter to models that accept it — newer models (Sonnet 5, Opus 4.8/4.7) reject sampling params, so it is omitted for them automatically. Swapping to a more capable model (e.g. `claude-opus-4-8`) or a cheaper one is a one-line config change.
+**Model configuration:** the reasoning model is set via `llm.model` in `config.yaml` (default `claude-sonnet-5`), and is shared by the classifier, the memory extractor and all seven agents. `src/core/llm.py` only sends the `temperature` sampling parameter to models that accept it — newer models (Sonnet 5, Opus 4.8/4.7) reject sampling params, so it is omitted for them automatically. Swapping to a more capable model (e.g. `claude-opus-4-8`) or a cheaper one is a one-line config change.
 
 ## Setup Instructions
 
@@ -379,7 +379,7 @@ Categories: `investing_basics`, `portfolio_management`, `market_concepts`, `tax_
 - **Offline embedding model**: the Docker image bakes in the embedding model and loads it fully offline (`HF_HUB_OFFLINE`/`TRANSFORMERS_OFFLINE`), so model load does no network round-trip to the Hugging Face Hub.
 - **FAQ cache**: a repeated or reworded education question is answered with zero LLM calls. On a miss, the merged classifier keeps a turn to two LLM calls (classifier + agent) instead of three. Tuned under `fast_path` in `config.yaml`, where each feature can be switched off independently.
 - **Streaming**: agent answers stream token by token (`fast_path.streaming`).
-- **Prompt caching** (`llm.prompt_caching`): each agent's system prompt is three blocks, most stable first — a shared core identical for all six agents, the agent's role, then this request's context. The first two are cached by Anthropic, so a cache hit bills them at roughly a tenth of the normal input price. Never put per-request data (dates, user ids, fetched data) in the first two blocks: nothing breaks, but every call becomes a cache write. `llm_call_success` logs cache reads and writes, and `prompt_cache_inactive` warns if nothing is cached.
+- **Prompt caching** (`llm.prompt_caching`): each agent's system prompt is three blocks, most stable first — a shared core identical for all seven agents, the agent's role, then this request's context. The first two are cached by Anthropic, so a cache hit bills them at roughly a tenth of the normal input price. Never put per-request data (dates, user ids, fetched data) in the first two blocks: nothing breaks, but every call becomes a cache write. `llm_call_success` logs cache reads and writes, and `prompt_cache_inactive` warns if nothing is cached.
 - **Parallel data fetches**: agents that call several providers in one turn (Finance Q&A, Portfolio, Market, News) issue the calls concurrently (`src/utils/parallel.py`); a failing provider yields a warning, not a failed turn. Multi-ticker fetches also run concurrently via `YFinanceClient.get_current_prices`.
 - **Caching**: Market data cached for 5 minutes; macro data for 1 hour; fundamentals for 24 hours. The FRED macro snapshot is fetched only when the classifier says the question needs it.
 - **Rate limits**: Alpha Vantage free tier = 5 calls/minute. Client enforces 12s delays between calls.
@@ -566,7 +566,7 @@ gcloud run services update finnie-app --region=us-central1 --env-vars-file=env-v
 
 | Criteria | Implementation |
 |----------|---------------|
-| Multi-Agent Architecture (10%) | 6 agents with BaseAgent, clean separation |
+| Multi-Agent Architecture (10%) | 7 agents with BaseAgent, clean separation |
 | LangGraph Workflow (10%) | StateGraph with conditional routing |
 | RAG Implementation (8%) | Hybrid pgvector search (cosine + full text, rank fusion) or FAISS, 12 KB articles |
 | Real-time Data Integration (7%) | yFinance + AV + FRED + NewsAPI with error handling |

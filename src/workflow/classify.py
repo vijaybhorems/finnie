@@ -41,6 +41,7 @@ _AGENT_NAMES = Literal[
     "goal_planning",
     "news_synthesizer",
     "tax_education",
+    "briefing",
 ]
 
 _AGENT_MAP: dict[str, AgentType] = {
@@ -50,6 +51,7 @@ _AGENT_MAP: dict[str, AgentType] = {
     "goal_planning": AgentType.GOAL_PLANNING,
     "news_synthesizer": AgentType.NEWS_SYNTHESIZER,
     "tax_education": AgentType.TAX_EDUCATION,
+    "briefing": AgentType.BRIEFING,
 }
 
 
@@ -124,6 +126,12 @@ AI finance education assistant. For each user query decide three things:
    - goal_planning: retirement planning, savings goals, projections, FIRE
    - news_synthesizer: current events, earnings, economic news, SEC filings
    - tax_education: capital gains, 401k, IRA, Roth, HSA, tax-loss harvesting, account types
+   - briefing: a personal rundown covering the user's own holdings and the market
+     together ("brief me", "what's going on with my stocks today", "give me my
+     morning update", "catch me up")
+   briefing vs the others: one specific topic (a single price, an index, a
+   headline, an analysis of the portfolio's risk or diversification) goes to that
+   specialist; a request for an overall update or rundown goes to briefing.
    market_analysis vs news_synthesizer: asking for numbers (a price, an indicator,
    how a sector or index is performing) is market_analysis; asking what happened
    or why (events, headlines, the Fed, earnings) is news_synthesizer, even when
@@ -141,6 +149,7 @@ Examples:
 - "Why did stocks drop this morning?" -> on_topic, news_synthesizer, needs_macro=false
 - "How much do I need to retire at 55?" -> on_topic, goal_planning, needs_macro=true
 - "How does a Roth IRA work?" -> on_topic, tax_education, needs_macro=false
+- "Brief me on my stocks and the market" -> on_topic, briefing, needs_macro=false
 - "Give me a lasagna recipe" -> off_topic
 
 Earlier conversation: the query may come with the user's previous question and

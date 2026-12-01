@@ -4,7 +4,7 @@ A broken cache fails silently â€” requests still succeed, they just cost more â€
 so these tests pin the invariants that keep the cached prefix reusable:
 
   * the two stable blocks carry cache_control and the per-request block does not;
-  * the shared block is byte-identical across all six agents;
+  * the shared block is byte-identical across all seven agents;
   * the stable blocks are byte-identical across requests with different data;
   * nothing request-specific (question, profile, retrieved text, live data)
     ever lands in a stable block.

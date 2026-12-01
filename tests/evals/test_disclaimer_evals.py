@@ -1,7 +1,7 @@
 """Disclaimer coverage evals.
 
 Every agent's response must carry the educational disclaimer ("not financial
-advice"). This eval runs all six agents with an echoing LLM stub and mocked
+advice"). This eval runs all seven agents with an echoing LLM stub and mocked
 data clients so it stays deterministic and offline.
 
 Run with:
@@ -44,7 +44,7 @@ def _patched_llm():
 
 
 class TestDisclaimerCoverage:
-    """All six agents append the educational disclaimer to every response."""
+    """All seven agents append the educational disclaimer to every response."""
 
     def test_finance_qa(self, retriever):
         with _patched_llm(), \
@@ -94,6 +94,22 @@ class TestDisclaimerCoverage:
             mock_av.return_value.get_sector_performance.return_value = {"one_day": {}}
             from src.agents.portfolio_agent import PortfolioAgent
             result = PortfolioAgent().run(_make_state("Analyze AAPL: 10 shares @ $150"))
+        assert _DISCLAIMER_MARKER in result["final_response"].lower()
+
+    def test_briefing(self):
+        with _patched_llm(), \
+             patch("src.agents.briefing_agent.YFinanceClient") as mock_yf, \
+             patch("src.agents.briefing_agent.NewsClient") as mock_news, \
+             patch("src.agents.briefing_agent.FredClient") as mock_fred:
+            mock_yf.return_value.get_current_prices.return_value = {
+                "AAPL": {"ticker": "AAPL", "current_price": 230.0, "change_pct": 1.4}}
+            mock_news.return_value.get_financial_headlines.return_value = []
+            mock_news.return_value.get_ticker_news.return_value = []
+            mock_fred.return_value.get_macro_snapshot.return_value = {}
+            from src.agents.briefing_agent import BriefingAgent
+            state = _make_state("Brief me")
+            state.user_profile.portfolio = [{"ticker": "AAPL", "shares": 10, "avg_cost": 150}]
+            result = BriefingAgent().run(state)
         assert _DISCLAIMER_MARKER in result["final_response"].lower()
 
     def test_news_synthesizer(self):

@@ -41,9 +41,10 @@ STANDALONE_LINES = frozenset({SECURITIES_LINE, SLOW_NOTICE, SORRY, *FILLERS.valu
 
 # Routes whose answers are about specific securities. Portfolio answers are
 # about the user's own holdings; market answers name funds even for "how's the
-# market" (the SPY/QQQ snapshot); news and Q&A only when the question names a
-# company, since both then fetch its price and headlines.
-_ALWAYS_SECURITIES = {"market_analysis", "portfolio"}
+# market" (the SPY/QQQ snapshot), and so does a briefing, which adds the user's
+# holdings; news and Q&A only when the question names a company, since both
+# then fetch its price and headlines.
+_ALWAYS_SECURITIES = {"market_analysis", "portfolio", "briefing"}
 _SECURITIES_WITH_TICKER = {"news_synthesizer", "finance_qa"}
 
 END = object()  # the graph finished

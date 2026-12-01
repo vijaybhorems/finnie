@@ -108,6 +108,15 @@ ROUTING_CASES = [
     ("What is the 2024 401k contribution limit?", AgentType.TAX_EDUCATION),
     ("How does an HSA work for investing?", AgentType.TAX_EDUCATION),
     ("What's the wash-sale rule?", AgentType.TAX_EDUCATION),
+
+    # Briefing: a rundown of the user's holdings and the market together
+    ("Brief me on my stocks and the market", AgentType.BRIEFING),
+    ("Catch me up on what's going on with my investments today", AgentType.BRIEFING),
+    ("Give me my morning market update", AgentType.BRIEFING),
+    ("What's happening with my portfolio and the markets today?", AgentType.BRIEFING),
+    # ...but one specific topic still goes to its specialist
+    ("How diversified is my portfolio?", AgentType.PORTFOLIO),
+    ("What's the S&P 500 doing right now?", AgentType.MARKET_ANALYSIS),
 ]
 
 # Follow-ups that only make sense after the previous turn: (the previous
@@ -173,6 +182,12 @@ class _MockRouterLLM:
     """Mock LLM that returns the expected agent routing based on keyword matching."""
 
     KEYWORD_MAP = {
+        # First match wins: a rundown before the single-topic words it contains.
+        "brief me": "briefing",
+        "catch me up": "briefing",
+        "morning market update": "briefing",
+        "portfolio and the markets": "briefing",
+        "s&p 500 doing": "market_analysis",
         "portfolio": "portfolio",
         "holdings": "portfolio",
         "diversified": "portfolio",

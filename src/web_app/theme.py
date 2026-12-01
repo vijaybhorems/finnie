@@ -225,7 +225,7 @@ _LOGIN_COPY = """
     <p class="fn-lead">Finnie explains investing, markets, taxes and planning in plain language,
       grounded in a curated knowledge base and live market data.</p>
     <ul class="fn-feats">
-      <li><div class="fn-dot">💬</div><div><b>Ask anything</b><small>Six specialist agents route every question to the right expert.</small></div></li>
+      <li><div class="fn-dot">💬</div><div><b>Ask anything</b><small>Seven specialist agents route every question to the right expert.</small></div></li>
       <li><div class="fn-dot">📊</div><div><b>See your portfolio</b><small>Allocation, concentration and performance at a glance.</small></div></li>
       <li><div class="fn-dot">🎯</div><div><b>Plan your goals</b><small>Project savings through life events like a home or a child.</small></div></li>
     </ul>

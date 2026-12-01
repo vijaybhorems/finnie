@@ -88,6 +88,17 @@ def _patch_news(stack: ExitStack) -> None:
     stack.enter_context(patch("src.agents.news_synthesizer_agent.YFinanceClient"))
 
 
+def _patch_briefing(stack: ExitStack) -> None:
+    yf = stack.enter_context(patch("src.agents.briefing_agent.YFinanceClient"))
+    yf.return_value.get_current_prices.return_value = {
+        "SPY": {**_PRICE, "change_pct": 0.6}, "AAPL": {"ticker": "AAPL", "current_price": 230.0, "change_pct": -2.1}}
+    news = stack.enter_context(patch("src.agents.briefing_agent.NewsClient"))
+    news.return_value.get_financial_headlines.return_value = [_HEADLINE]
+    news.return_value.get_ticker_news.return_value = [{"title": "Apple slips on supplier report", "source": "AP"}]
+    fred = stack.enter_context(patch("src.agents.briefing_agent.FredClient"))
+    fred.return_value.get_macro_snapshot.return_value = {"fed_funds_rate": {"value": 4.33, "date": "2026-11-01"}}
+
+
 def _patch_goal(stack: ExitStack) -> None:
     fred = stack.enter_context(patch("src.agents.goal_planning_agent.FredClient"))
     fred.return_value.get_interest_rate_environment.return_value = {"fed_funds_rate": 4.33}
@@ -106,6 +117,8 @@ _AGENTS = [
      "What happened in the market today?"),
     ("goal_planning", "src.agents.goal_planning_agent", "GoalPlanningAgent", _patch_goal,
      "How much do I need to retire at 55?"),
+    ("briefing", "src.agents.briefing_agent", "BriefingAgent", _patch_briefing,
+     "Brief me on my stocks and the market"),
 ]
 _IDS = [a[0] for a in _AGENTS]
 
@@ -240,3 +253,62 @@ class TestGoalScenarios:
     def test_without_a_saved_plan_the_example_is_flagged(self):
         result, context, _ = self._run("What if we have a kid in 2028?", goals=[])
         assert result["scenario"]["example_baseline"] is True and "EXAMPLE plan" in context
+
+
+class TestBriefing:
+    """The briefing pulls the market, the user's largest holdings, headlines and macro into one context."""
+
+    def _run(self, portfolio, prices=None, ticker_news=None, macro=None, fail=()):
+        llm = _fake_llm()
+        with ExitStack() as stack:
+            stack.enter_context(patch("src.agents.base_agent.get_llm", return_value=llm))
+            _patch_briefing(stack)
+            from src.agents import briefing_agent
+
+            agent = briefing_agent.BriefingAgent()
+            if prices is not None:
+                agent._yf.get_current_prices.return_value = prices
+            if ticker_news is not None:
+                agent._news.get_ticker_news.side_effect = ticker_news
+            for name in fail:
+                getattr(agent, name[0]).configure_mock(**{f"{name[1]}.side_effect": RuntimeError("down")})
+            state = FinnieState(messages=[HumanMessage(content="brief me")],
+                                user_profile=UserProfile(portfolio=portfolio))
+            result = agent.run(state)
+        return result, llm.calls[0][0].content[-1]["text"], agent
+
+    def test_holdings_market_headlines_and_macro_reach_the_model(self):
+        result, context, agent = self._run([{"ticker": "aapl", "shares": 10, "avg_cost": 150}])
+        assert '"SPY"' in context and '"change_pct": 0.6' in context
+        assert '"AAPL"' in context and "-2.1" in context and "Apple slips on supplier report" in context
+        assert "Fed holds rates" in context and "fed_funds_rate" in context
+        agent._yf.get_current_prices.assert_called_once_with(["SPY", "QQQ", "IWM", "DIA", "AAPL"])
+        assert result["financial_data"].tickers == ["SPY", "AAPL"]
+        assert "Disclaimer" in result["final_response"]
+
+    def test_only_the_largest_holdings_are_covered(self):
+        from src.agents.briefing_agent import MAX_HOLDINGS, largest_holdings
+
+        portfolio = [{"ticker": f"T{i}", "shares": 1, "avg_cost": i} for i in range(8)]
+        portfolio.append({"ticker": "T7", "shares": 1, "avg_cost": 1})  # a second lot: counted once
+        assert largest_holdings(portfolio) == ["T7", "T6", "T5", "T4", "T3"][:MAX_HOLDINGS]
+        assert largest_holdings([{"ticker": " ", "shares": 1, "avg_cost": 1}, {"ticker": "X", "shares": "?"}]) == ["X"]
+        _, context, _ = self._run(portfolio, prices={})
+        assert "3 smaller not covered" in context
+
+    def test_no_holdings_is_a_market_briefing(self):
+        _, context, agent = self._run([])
+        assert "none saved" in context and "Portfolio tab" in context
+        agent._news.get_ticker_news.assert_not_called()
+
+    def test_a_failing_feed_is_left_out_not_fatal(self):
+        result, context, _ = self._run([{"ticker": "AAPL", "shares": 1, "avg_cost": 1}],
+                                       fail=[("_news", "get_financial_headlines"), ("_fred", "get_macro_snapshot")])
+        assert "TODAY'S HEADLINES: unavailable" in context and "MACRO READINGS (FRED, latest): unavailable" in context
+        assert '"AAPL"' in context and result["final_response"].startswith("Educational answer.")
+
+    def test_a_price_error_is_not_reported_as_a_move(self):
+        _, context, _ = self._run([{"ticker": "AAPL", "shares": 1, "avg_cost": 1}],
+                                  prices={"SPY": {"error": "circuit_open"}}, ticker_news=lambda t, page_size: [])
+        assert "MARKET SNAPSHOT (index ETFs, today's % move): unavailable" in context
+        assert "circuit_open" not in context

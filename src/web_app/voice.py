@@ -170,6 +170,10 @@ def end_call(reason: str) -> None:
     logger.info("voice_call_left_page", reason=reason)
     if reason in END_MESSAGES:
         st.toast(END_MESSAGES[reason], icon=":material/mic_off:")
-    else:
-        st.toast(f"Call ended after {minutes}:{seconds:02d}. Its transcript is under Voice calls in the sidebar.",
-                 icon=":material/call_end:")
+        return
+    st.toast(f"Call ended after {minutes}:{seconds:02d}. Its transcript is under Voice calls in the sidebar.",
+             icon=":material/call_end:")
+    if get_settings().voice.recap_enabled:
+        from src.web_app.call_recap import expect_recap
+
+        expect_recap(call["room"])

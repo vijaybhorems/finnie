@@ -305,3 +305,46 @@ async def test_a_final_transcript_is_classified_at_once(graph, monkeypatch):
     await asyncio.sleep(0.1)
     # The queued interim has the same words and context: not classified twice.
     assert graph["classified"] == ["what is a p", "what is a pe ratio"]
+
+
+# ── The call's recap, made in the close handler ──────────────────────────────
+
+@pytest.fixture
+def recaps(monkeypatch):
+    calls: list[tuple] = []
+
+    def save(data, thread_id, callbacks):
+        calls.append((data, thread_id, callbacks))
+        return True
+
+    monkeypatch.setattr(worker, "save_call_recap", save)
+    return calls
+
+
+async def test_the_close_handler_saves_a_recap_on_the_calls_meter(graph, recaps):
+    agent = _agent()
+    await _say("what is a P/E ratio", agent)
+    data = object()
+    await worker._recap(data, THREAD, agent)
+    assert recaps == [(data, THREAD, [agent.tokens])]
+
+
+async def test_a_call_with_no_question_or_recaps_off_makes_none(graph, recaps, monkeypatch):
+    agent = _agent()
+    await worker._recap(object(), THREAD, agent)  # nobody asked anything
+    await _say("what is a P/E ratio", agent)
+    monkeypatch.setattr(worker.get_settings().voice, "recap_enabled", False)
+    await worker._recap(object(), THREAD, agent)
+    assert recaps == []
+
+
+async def test_a_slow_recap_does_not_hold_the_call_open(graph, monkeypatch):
+    import time
+
+    monkeypatch.setattr(worker, "save_call_recap", lambda *_: time.sleep(1))
+    monkeypatch.setattr(worker.get_settings().voice, "recap_timeout_seconds", 0.05)
+    agent = _agent()
+    await _say("what is a P/E ratio", agent)
+    started = time.monotonic()
+    await worker._recap(object(), THREAD, agent)
+    assert time.monotonic() - started < 0.5

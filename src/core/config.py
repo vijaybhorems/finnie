@@ -285,6 +285,10 @@ class VoiceConfig(BaseModel):
     memory_min_transcript_confidence: float = 0.85
     memory_min_confidence: float = 0.9
     memory_wait_seconds: float = 10.0
+    # Written recap made as a call ends (src/voice/recap.py), shown on the Chat
+    # page and kept on the call's record. The close handler gives it this long.
+    recap_enabled: bool = True
+    recap_timeout_seconds: float = 8.0
     cost: VoiceCostConfig = VoiceCostConfig()
 
 

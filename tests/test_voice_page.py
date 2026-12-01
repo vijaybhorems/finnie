@@ -77,6 +77,96 @@ def test_a_call_the_user_ended_gives_its_length():
     at.button[0].click().run()
     assert at.toast[0].value.startswith("Call ended after 1:1")  # 75 s, give or take a second
     assert "Voice calls" in at.toast[0].value
+    assert at.session_state.recap_pending["room"] == ROOM  # its recap is on the way
+
+
+def test_a_failed_call_expects_no_recap():
+    at = AppTest.from_function(_end_call_app, args=("mic_denied",)).run()
+    at.button[0].click().run()
+    assert "recap_pending" not in at.session_state
+
+
+# ── The recap card and "Continue in chat" (src/web_app/call_recap.py) ────────
+
+RECAP = {"summary": "How a Roth IRA works.", "topics": ["Roth IRA", "Income limits"],
+         "terms": [{"term": "Roth IRA", "meaning": "Funded with after-tax money."}],
+         "follow_ups": ["How does a Roth conversion work?"]}
+
+
+class FakeRecapData:
+    record: dict | None = None
+    active: list = []
+
+    def voice_call(self, thread_id):
+        return FakeRecapData.record
+
+    def set_active_thread(self, thread_id):
+        FakeRecapData.active.append(thread_id)
+
+
+@pytest.fixture
+def recap_page(monkeypatch):
+    from src.web_app import call_recap
+
+    FakeRecapData.record, FakeRecapData.active = None, []
+    monkeypatch.setattr(call_recap, "current_user_data", FakeRecapData)
+    return FakeRecapData
+
+
+def _recap_app(since_s: float = 0.0) -> None:
+    import time
+
+    import streamlit as st
+
+    from src.web_app import call_recap
+
+    if "seeded" not in st.session_state:
+        st.session_state.seeded = True
+        st.session_state.chat_thread_id = "g-1:" + "c" * 32
+        st.session_state.nav = st.session_state.nav_mobile = "📊\u2002Portfolio"
+        st.session_state.recap_pending = {"room": "g-1:" + "a" * 32, "since": time.time() - since_s}
+    call_recap.render_recap()
+
+
+def test_the_card_waits_for_the_recap_then_shows_it(recap_page):
+    at = AppTest.from_function(_recap_app).run()
+    assert "Preparing your call recap" in at.caption[0].value
+    recap_page.record = {"recap": RECAP}
+    at.run()
+    assert any(m.value == "How a Roth IRA works." for m in at.markdown)
+    assert any("Income limits" in c.value for c in at.caption)
+    assert any("Funded with after-tax money." in m.value for m in at.markdown)
+    assert "recap_pending" not in at.session_state
+
+
+def test_a_recap_that_never_comes_points_at_the_transcript(recap_page):
+    at = AppTest.from_function(_recap_app, kwargs={"since_s": 60}).run()
+    assert any("isn't available" in c.value for c in at.caption)
+
+
+def test_continue_opens_the_call_as_the_chat(recap_page):
+    recap_page.record = {"recap": RECAP}
+    at = AppTest.from_function(_recap_app).run()
+    at.button(key="recap_continue_latest").click().run()
+    assert recap_page.active == [ROOM]
+    assert "chat_thread_id" not in at.session_state  # the chat page reloads the call's thread
+    assert at.session_state.nav == "💬\u2002Chat"
+    assert "recap_shown" not in at.session_state  # the card is gone: the call is the chat now
+
+
+def test_a_follow_up_is_asked_in_the_calls_conversation(recap_page):
+    recap_page.record = {"recap": RECAP}
+    at = AppTest.from_function(_recap_app).run()
+    at.button(key="recap_q_latest_0").click().run()
+    assert recap_page.active == [ROOM]
+    assert at.session_state.pending_prompt == "How does a Roth conversion work?"
+
+
+def test_dismiss_hides_the_card(recap_page):
+    recap_page.record = {"recap": RECAP}
+    at = AppTest.from_function(_recap_app).run()
+    at.button(key="recap_dismiss_latest").click().run()
+    assert not any(m.value == "How a Roth IRA works." for m in at.markdown)
 
 
 class FakeUserData:

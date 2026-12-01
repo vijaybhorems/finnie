@@ -60,6 +60,7 @@ from src.voice.limits import DAILY_LIMIT, ENDS_CALL, LINES, TURN_LIMIT, CallMoni
 from src.voice.health import DEEPGRAM, ELEVENLABS, VendorHealth  # noqa: E402
 from src.voice.page_events import SPEECH_DOWN, TOPIC, answer_event, encode, notice_event, spoken_event  # noqa: E402
 from src.voice.prefetch import warm_shared_data  # noqa: E402
+from src.voice.recap import save_call_recap  # noqa: E402
 from src.voice.speech import SESSION_DISCLAIMER  # noqa: E402
 from src.voice.runtime import configure_process  # noqa: E402
 from src.voice.stt import clean_transcript, deepgram_options  # noqa: E402
@@ -443,7 +444,8 @@ def prewarm(proc: JobProcess) -> None:
 
 # Prewarm loads the embedding model and the graph (~20-40 s cold); LiveKit's
 # default 10 s initialize timeout kills the process before it can take a call.
-# A draining worker's shutdown callbacks wait for memory saves; give them time.
+# A draining worker's shutdown callbacks wait for memory saves, and a call's close
+# handler for its recap; give them time.
 # Sizing (voice.idle_processes): see VoiceConfig and the worker pool's memory in cloudbuild.yaml.
 server = AgentServer(
     setup_fnc=prewarm,
@@ -451,7 +453,9 @@ server = AgentServer(
     # without ~4 s of imports competing with the call that just took its place.
     preload_modules=["src.voice.preload"],
     initialize_process_timeout=120,
-    shutdown_process_timeout=get_settings().voice.memory_wait_seconds + 5,
+    shutdown_process_timeout=(
+        get_settings().voice.memory_wait_seconds + get_settings().voice.recap_timeout_seconds + 5
+    ),
     num_idle_processes=ServerEnvOption(dev_default=0, prod_default=get_settings().voice.idle_processes),
     job_memory_warn_mb=get_settings().voice.job_memory_warn_mb,
 )
@@ -544,6 +548,21 @@ class _Usage:
 # Why the worker ended a call (idle, a limit, a stall), by session. LiveKit's own
 # close reason for these is just "user_initiated"; the call summary wants ours.
 _END_REASONS: dict[int, str] = {}
+
+
+async def _recap(data: Any, thread_id: str, agent: FinnieVoiceAgent) -> None:
+    """The call's written recap, saved on its record; skipped when nothing was asked."""
+    voice = get_settings().voice
+    if not voice.recap_enabled or not agent.turns:
+        return
+    try:
+        await asyncio.wait_for(
+            asyncio.to_thread(save_call_recap, data, thread_id, [agent.tokens]),
+            voice.recap_timeout_seconds,
+        )
+    except asyncio.TimeoutError:
+        # The thread finishes on its own; the page shows the recap if it lands in time.
+        logger.warning("voice_recap_failed", error_type="TimeoutError", waited_s=voice.recap_timeout_seconds)
 
 
 async def _end_call(session: AgentSession, reason: str) -> None:
@@ -805,6 +824,8 @@ async def entrypoint(ctx: JobContext) -> None:
             limits.cancel()
         await usage.finish(time.monotonic())
         await asyncio.to_thread(agent.memories.wait, get_settings().voice.memory_wait_seconds)
+        # Before the summary line, so the recap's tokens count in the call's cost.
+        await _recap(data, thread_id, agent)
         seconds = time.monotonic() - usage.started
         logger.info("voice_call_ended", reason=reason, seconds=round(seconds))
         stt_seconds, tts_chars = _speech_usage(session)

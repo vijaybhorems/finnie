@@ -17,7 +17,7 @@ Layout in the LangGraph store, namespace ("users", <user_id>):
   voice_usage  {day, seconds}                        (voice seconds used today, UTC)
 
 Voice calls are listed in ("users", <user_id>, "voice_calls"), one item per
-call keyed by its thread id. A call's messages live in the checkpointer like a
+call keyed by its thread id, with the call's written recap once it is made. A call's messages live in the checkpointer like a
 chat thread's, but starting one never touches session.active_thread_id, so a
 call does not replace the conversation on the Chat page.
 
@@ -197,6 +197,16 @@ class UserData:
         self._put("session", {"active_thread_id": thread_id})
         return thread_id
 
+    def set_active_thread(self, thread_id: str) -> None:
+        """Make one of the user's own threads the Chat page's conversation.
+
+        Only on the user's explicit choice ("Continue in chat" on a voice
+        call): starting a call never changes the chat thread by itself.
+        """
+        if not self.owns_thread(thread_id):
+            raise ValueError("thread does not belong to this user")
+        self._put("session", {"active_thread_id": thread_id})
+
     # ── Voice calls ──────────────────────────────────────────────────────────
 
     @property
@@ -262,6 +272,26 @@ class UserData:
         items = self._store.search(self._voice_namespace, limit=limit)
         calls = [item.value for item in items if self.owns_thread(item.value.get("thread_id", ""))]
         return sorted(calls, key=lambda c: c.get("started_at", ""), reverse=True)
+
+    def voice_call(self, thread_id: str) -> Optional[dict[str, Any]]:
+        """One call's record, or None (unknown, or not this user's)."""
+        if not self.owns_thread(thread_id):
+            return None
+        item = self._store.get(self._voice_namespace, thread_id)
+        return item.value if item is not None else None
+
+    def set_call_recap(self, thread_id: str, recap: dict[str, Any]) -> None:
+        """Save a call's written recap on its record (src/voice/recap.py)."""
+        if not self.owns_thread(thread_id):
+            raise ValueError("voice call thread does not belong to this user")
+        item = self._store.get(self._voice_namespace, thread_id)
+        if item is None:
+            raise ValueError("no voice call on this thread")
+        stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        self._store.put(
+            self._voice_namespace, thread_id,
+            {**item.value, "recap": _json_safe(recap), "recap_at": stamp}, index=False,
+        )
 
     def delete_voice_call(self, thread_id: str) -> None:
         """Forget a call's record. Its transcript is the thread: delete it with delete_conversation()."""

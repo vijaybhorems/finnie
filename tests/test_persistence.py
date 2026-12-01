@@ -468,6 +468,20 @@ class TestCrossUserIsolation:
         assert [c["thread_id"] for c in _user_data(alice).voice_calls()] == [alice_room]
         assert len(load_conversation(alice, alice_room)) == 2
 
+    def test_recaps_and_continuing_do_not_cross(self, agent):
+        from src.voice.access import new_voice_room
+
+        alice, bob = _new_user(), _new_user()
+        alice_room = new_voice_room(alice)
+        _user_data(alice).start_voice_call(alice_room)
+        bob_data = _user_data(bob)
+        with pytest.raises(ValueError):
+            bob_data.set_call_recap(alice_room, {"summary": "planted"})
+        with pytest.raises(ValueError):
+            bob_data.set_active_thread(alice_room)
+        assert bob_data.voice_call(alice_room) is None
+        assert "recap" not in _user_data(alice).voice_call(alice_room)
+
     def test_thread_without_user_is_refused(self, agent):
         from src.workflow.graph import run_workflow
 
@@ -549,6 +563,43 @@ class TestVoiceCalls:
         data.set_speak_amounts(False, room)  # this call only
         assert data.speak_amounts(room) is False and data.speak_amounts() is True
         assert data.voice_calls()[0]["thread_id"] == room  # the call record is kept
+
+    def test_a_recap_is_saved_on_the_call_record_and_deleted_with_it(self, agent):
+        from src.voice.access import new_voice_room
+        from src.web_app.voice_panel import _delete_call
+
+        user = _new_user()
+        data = _user_data(user)
+        room = new_voice_room(user)
+        data.start_voice_call(room)
+        data.end_voice_call(room, 60)
+        data.set_call_recap(room, {"summary": "Roth vs traditional.", "topics": ["Roth IRA"],
+                                   "terms": [], "follow_ups": []})
+        call = data.voice_call(room)
+        assert call["recap"]["summary"] == "Roth vs traditional." and call["recap_at"]
+        assert call["seconds"] == 60.0  # merged into the record, not replacing it
+        assert data.voice_calls()[0]["recap"]["topics"] == ["Roth IRA"]
+
+        _delete_call(data, room)
+        assert data.voice_call(room) is None and data.voice_calls() == []
+
+    def test_continue_in_chat_makes_the_call_the_chat_thread(self, agent):
+        from src.voice.access import new_voice_room
+
+        user = _new_user()
+        data = _user_data(user)
+        data.active_thread_id()
+        room = new_voice_room(user)
+        data.start_voice_call(room)
+        _voice_turn(user, room, "what is a roth")
+
+        data.set_active_thread(room)
+        assert data.active_thread_id() == room
+        # A typed turn carries on from the call's history.
+        _chat(user, room, "and a traditional one?")
+        assert [m.content for m in agent.seen[-1].messages] == [
+            "what is a roth", "answer 1", "and a traditional one?"]
+        assert agent.seen[-1].channel == "chat"  # the voice-only state did not carry over
 
     def test_deleting_a_call_removes_its_record_and_transcript(self, agent):
         from src.voice.access import new_voice_room

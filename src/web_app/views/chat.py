@@ -17,6 +17,7 @@ from src.web_app.markdown import render_safe, render_safe_stream
 from src.web_app.theme import page_header
 from src.memory.service import schedule_remember_turn
 from src.web_app import voice
+from src.web_app.call_recap import render_recap
 from src.web_app.session import current_user_data, persisted
 from src.workflow.graph import (
     AGENT_NAMES,
@@ -73,6 +74,9 @@ def render_chat_page() -> None:
             if st.button("Delete and start new", type="primary", use_container_width=True):
                 _clear_conversation()
                 st.rerun()
+
+    # The call that just ended: its recap, once the worker has written it.
+    render_recap()
 
     # Display conversation history
     for msg in st.session_state.messages:

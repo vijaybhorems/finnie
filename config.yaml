@@ -166,6 +166,9 @@ voice:
   memory_min_transcript_confidence: 0.85  # skip turns Deepgram was unsure of
   memory_min_confidence: 0.9              # chat uses memory.min_confidence (0.8)
   memory_wait_seconds: 10                 # saves still running when a call ends get this long
+  # Written recap as a call ends (summary, topics, terms, follow-ups), on the call's record
+  recap_enabled: true
+  recap_timeout_seconds: 8                # the close handler waits this long for it
   # Estimated cost on each call's voice_call_summary log line. List prices checked
   # 2026-11-15; replace with your plans' rates. Unlisted models show as unpriced.
   cost:

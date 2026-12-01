@@ -66,10 +66,11 @@ from src.web_app.memory_panel import render_memory_panel  # noqa: E402
 from src.web_app.session import current_user_data, persisted, save_if_changed  # noqa: E402
 from src.web_app.voice import active_call_room, voice_offered  # noqa: E402
 from src.web_app.voice_panel import render_voice_panel  # noqa: E402
+from src.web_app.call_recap import CHAT_PAGE  # noqa: E402
 
 # ── Navigation ────────────────────────────────────────────────────────────────
 
-PAGES = ["💬\u2002Chat", "📊\u2002Portfolio", "📈\u2002Market", "🎯\u2002Goals"]
+PAGES = [CHAT_PAGE, "📊\u2002Portfolio", "📈\u2002Market", "🎯\u2002Goals"]
 
 # Two widgets pick the page: the sidebar radio (desktop) and a tab bar at the
 # top of the page that only phones see (theme.py hides it on wide screens,

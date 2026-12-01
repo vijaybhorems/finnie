@@ -12,6 +12,7 @@ Without that line, the PR title is used, and the type is guessed from its first 
 ## Unreleased
 
 ### Added
+- "What if" questions in chat and on calls are answered with the planning engine's exact projections, with a chart ([#68](https://github.com/vijaybhorems/finnie/pull/68))
 - A written recap after each voice call, with Continue in chat ([#67](https://github.com/vijaybhorems/finnie/pull/67))
 - Voice calls cancel background voices (TV, other people) on the caller's microphone ([#59](https://github.com/vijaybhorems/finnie/pull/59))
 - Simulated-call voice evals (layer 5) and a turn-detection sweep script ([#49](https://github.com/vijaybhorems/finnie/pull/49))

@@ -2,9 +2,11 @@
 
 Pure (no LiveKit), so CI tests it. The worker wires it to LiveKit events.
 
-- `preamble()`: lines said before the answer: the filler on every agent route
-  (prefetch.FILLERS), and the securities line when the turn is about specific securities. Said first
-  so an interruption can't cut them off (design doc, Open question 3).
+- `preamble()`: lines said before the answer: the route's filler (prefetch.FILLERS), and the
+  securities line when the turn is about specific securities. Said first so an interruption can't
+  cut them off (design doc, Open question 3). Each is said once per call: the worker passes the
+  lines already said: repeated before every market answer they grated (user feedback
+  2026-11-30), and the written answer on the page keeps its disclaimer every turn.
 - `spoken_answer()`: turns the graph's token stream into speech, with the
   slow-turn notice at `slow_turn_notice_seconds`, an apology and a stop at
   `slow_turn_abandon_seconds` with no first token, and an apology if the
@@ -21,7 +23,7 @@ from __future__ import annotations
 import asyncio
 import time
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Awaitable, Callable, Optional
+from typing import Any, AsyncIterator, Awaitable, Callable, Collection, Optional
 
 from src.voice.prefetch import FILLERS
 from src.voice.speech import SpeechBuffer, mask_amounts, normalize_for_speech, strip_written_disclaimer
@@ -50,8 +52,12 @@ def needs_securities_line(agent: str, tickers: list[str]) -> bool:
     return agent in _ALWAYS_SECURITIES or (agent in _SECURITIES_WITH_TICKER and bool(tickers))
 
 
-def preamble(verdict: Any, filler: bool = True) -> list[str]:
-    """Lines to say before the answer, given the classifier's verdict (or None)."""
+def preamble(verdict: Any, filler: bool = True, said: Collection[str] = ()) -> list[str]:
+    """Lines to say before the answer, given the classifier's verdict (or None).
+
+    `said`: lines already spoken this call, left out. After the first market turn the
+    shared data is warm (prefetch), so later ones need the filler less anyway.
+    """
     if verdict is None or not getattr(verdict, "on_topic", False):
         return []
     agent = getattr(verdict, "agent", "")
@@ -61,7 +67,7 @@ def preamble(verdict: Any, filler: bool = True) -> list[str]:
     named = [*(getattr(verdict, "tickers", None) or []), *(getattr(verdict, "companies", None) or [])]
     if needs_securities_line(agent, named):
         lines.append(SECURITIES_LINE)
-    return lines
+    return [line for line in lines if line not in said]
 
 
 def heard_answer(spoken: str) -> str:

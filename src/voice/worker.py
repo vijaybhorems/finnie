@@ -125,6 +125,7 @@ class FinnieVoiceAgent(Agent):
         self.tokens = TokenMeter()  # every Claude call this call makes, for the call summary
         self.turns: list[dict[str, Any]] = []
         self.turn_no = 0  # numbers the page's answer cards; 0 is the opening disclaimer
+        self._said_preamble: set[str] = set()  # filler and securities lines: once per call
         # Speculation state for the turn being spoken.
         self._finals: list[str] = []
         self._interim = ""
@@ -224,7 +225,7 @@ class FinnieVoiceAgent(Agent):
             verdict = await asyncio.to_thread(classify_query, question, [self.tokens], context)
         except Exception:  # noqa: BLE001 — the graph classifies again and fails closed
             return []
-        return preamble(verdict, filler=FILLER)
+        return preamble(verdict, filler=FILLER, said=self._said_preamble)
 
     def note_interrupted(self, spoken: str) -> None:
         """The user cut in; tell the next turn what they heard of the answer."""
@@ -313,6 +314,7 @@ class FinnieVoiceAgent(Agent):
         lines = await verdict
         verdict_s = round(time.perf_counter() - started, 3)
         for line in lines:
+            self._said_preamble.add(line)
             yield line
             # Speak it now. Without this, ElevenLabs' sentence splitter holds the
             # line until the answer's first words arrive, which defeats it.

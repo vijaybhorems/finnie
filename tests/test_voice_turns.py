@@ -49,6 +49,13 @@ class TestPreamble:
     def test_securities_line_never_depends_on_the_filler_switch(self):
         assert preamble(_verdict("portfolio"), filler=False) == [SECURITIES_LINE]
 
+    def test_lines_already_said_this_call_are_left_out(self):
+        """Once per call: a second market question starts with the answer."""
+        first = preamble(_verdict("market_analysis", ["AAPL"]))
+        assert preamble(_verdict("market_analysis", ["MSFT"]), said=set(first)) == []
+        # Another route still gets its own filler, but not the securities line again.
+        assert preamble(_verdict("portfolio"), said=set(first)) == [FILLERS["portfolio"]]
+
     def test_nothing_for_refusals_or_an_unknown_route(self):
         assert preamble(_verdict("market_analysis", on_topic=False)) == []
         assert preamble(None) == []

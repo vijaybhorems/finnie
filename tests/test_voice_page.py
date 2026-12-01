@@ -36,6 +36,12 @@ class TestPageEvents:
         assert answer_event(3, None, None) == {"type": "answer", "turn": 3, "agent": "error", "answer": SORRY}
         assert answer_event(3, "finance_qa", "")["answer"] == SORRY
 
+    def test_a_what_if_answer_carries_its_chart(self):
+        chart = {"ages": [40, 41], "baseline": [1.0, 2.0], "scenario": [1.0, 1.5], "markers": []}
+        assert answer_event(4, "goal_planning", "Lower by 5%.", chart=chart)["chart"] == chart
+        assert "chart" not in answer_event(4, "goal_planning", "No scenario.")
+        assert "chart" not in answer_event(4, "error", None, chart=chart)  # the apology alone
+
     def test_spoken_text_is_tidied_and_flags_an_interruption(self):
         assert spoken_event(1, "  The big  difference\nis tax. ", True) == {
             "type": "spoken", "turn": 1, "spoken": "The big difference is tax.", "interrupted": True}
@@ -327,3 +333,35 @@ class TestRenderMarkdown:
     def test_amounts_and_asterisks_in_prose(self):
         html = _render("Contribute $7,000 * 2 = $14,000 if both of you qualify.")
         assert html == "<p>Contribute $7,000 * 2 = $14,000 if both of you qualify.</p>"
+
+
+def _chart(chart) -> str:
+    script = (f"import {{ renderChart }} from {json.dumps(CALL_JS.as_uri())};"
+              "let input = ''; process.stdin.on('data', (d) => input += d);"
+              "process.stdin.on('end', () => process.stdout.write(renderChart(JSON.parse(input))));")
+    done = subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps(chart),
+                          capture_output=True, text=True, timeout=30, check=True)
+    return done.stdout
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+class TestRenderChart:
+    CHART = {"ages": [40, 41, 42], "baseline": [100000, 130000, 162000], "scenario": [100000, 130000, 140000],
+             "markers": [{"age": 41, "label": "Child"}]}
+
+    def test_two_lines_a_marker_and_a_key(self):
+        svg = _chart(self.CHART)
+        assert svg.count("<path") == 2 and 'class="fv-chart-base"' in svg and 'class="fv-chart-scen"' in svg
+        assert ">Child</text>" in svg and "fv-chart-mark" in svg
+        assert "$162k" in svg and "age 42" in svg and "Current plan" in svg
+
+    def test_labels_cannot_add_markup(self):
+        svg = _chart({**self.CHART, "markers": [{"age": 41, "label": "<img src=x onerror=alert(1)>"}]})
+        assert "<img" not in svg and "&lt;img" in svg
+
+    @pytest.mark.parametrize("chart", [
+        {}, {"ages": [40]}, {"ages": [40, 41], "baseline": [1], "scenario": [1, 2]},
+        {"ages": [40, 41], "baseline": [1, "x"], "scenario": [1, 2]},
+    ])
+    def test_a_malformed_chart_draws_nothing(self, chart):
+        assert _chart(chart) == ""

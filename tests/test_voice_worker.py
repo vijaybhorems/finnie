@@ -50,6 +50,7 @@ def graph(monkeypatch):
         for word in state["answer"].split(" ")[1:]:
             yield " " + word
         sink["final_response"] = state["answer"]  # as stream_workflow fills it, for the page
+        sink["scenario"] = state.get("scenario")
 
     def classify_query(question, callbacks=None, context=""):
         state["classified"].append((question, context))
@@ -181,6 +182,25 @@ async def test_each_answer_reaches_the_page_written_in_full(graph, monkeypatch):
         (USER, {"type": "answer", "turn": 1, "agent": "portfolio", "answer": "Your portfolio is worth $48,250."}),
         (USER, {"type": "answer", "turn": 2, "agent": "error", "answer": SORRY}),
     ]
+
+
+async def test_a_what_if_answer_sends_its_chart_to_the_page(graph, monkeypatch):
+    import asyncio
+
+    sent: list[dict] = []
+
+    def page_sender(user_id):
+        async def send(event):
+            sent.append(event)
+        return send
+
+    monkeypatch.setattr(worker, "page_sender", page_sender)
+    chart = {"ages": [40, 41], "baseline": [1.0, 2.0], "scenario": [1.0, 1.5], "markers": []}
+    graph.update(answer="About 20% lower by 65.", agent="goal_planning", verdict_agent="goal_planning",
+                 scenario={"chart": chart, "difference_pct": -20.0})
+    await _say("what if we have a kid in 2028", _agent())
+    await asyncio.sleep(0.1)
+    assert sent[0]["chart"] == chart and sent[0]["agent"] == "goal_planning"
 
 
 async def test_the_graph_starts_while_the_verdict_is_still_coming(graph, monkeypatch):

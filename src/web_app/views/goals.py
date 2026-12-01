@@ -7,7 +7,7 @@ import streamlit as st
 
 from src.agents.goal_planning_agent import _project_savings, _RETURN_ASSUMPTIONS
 from src.core.config import get_settings
-from src.planning.life_events import EVENT_TYPES, LifeEvent
+from src.planning.life_events import EVENT_DEFAULTS, EVENT_LABELS, LifeEvent, build_event
 from src.planning.projection_engine import ProjectionInputs, project_timeline, summarize
 from src.web_app.markdown import render_safe
 from src.web_app.theme import page_header
@@ -107,40 +107,46 @@ def _render_projection_calculator() -> None:
 # ── Life Timeline (deterministic life-event projection) ───────────────────────
 
 # Per-event-kind input specs: field name -> (widget label, default, step).
-_EVENT_FIELDS: dict[str, list[tuple[str, str, float, float]]] = {
-    "inheritance": [("amount", "Amount ($)", 50_000, 5_000)],
+# Defaults come from life_events.EVENT_DEFAULTS, shared with the goal agent's
+# "what if" scenarios; the mortgage rate is entered as a percent here.
+_EVENT_SPECS: dict[str, list[tuple[str, str, float]]] = {
+    "inheritance": [("amount", "Amount ($)", 5_000)],
     "home_purchase": [
-        ("price", "Home price ($)", 400_000, 10_000),
-        ("down_payment", "Down payment ($)", 80_000, 5_000),
-        ("mortgage_rate", "Mortgage rate (%)", 6.0, 0.1),
-        ("term_years", "Term (years)", 30, 1),
+        ("price", "Home price ($)", 10_000),
+        ("down_payment", "Down payment ($)", 5_000),
+        ("mortgage_rate", "Mortgage rate (%)", 0.1),
+        ("term_years", "Term (years)", 1),
     ],
     "child_birth": [
-        ("annual_cost", "Annual cost ($)", 15_000, 1_000),
-        ("dependent_years", "Dependent years", 18, 1),
-        ("college_start_offset", "College start (yrs from now, 0=none)", 0, 1),
-        ("college_cost", "College annual cost ($)", 30_000, 5_000),
-        ("college_years", "College years", 4, 1),
+        ("annual_cost", "Annual cost ($)", 1_000),
+        ("dependent_years", "Dependent years", 1),
+        ("college_start_offset", "College start (yrs from now, 0=none)", 1),
+        ("college_cost", "College annual cost ($)", 5_000),
+        ("college_years", "College years", 1),
     ],
     "college_funding": [
-        ("annual_cost", "Annual cost ($)", 30_000, 5_000),
-        ("years", "Years", 4, 1),
+        ("annual_cost", "Annual cost ($)", 5_000),
+        ("years", "Years", 1),
     ],
-    "job_change": [("annual_income_delta", "Annual income change ($, +/-)", 15_000, 1_000)],
+    "job_change": [("annual_income_delta", "Annual income change ($, +/-)", 1_000)],
     "retirement_start": [
-        ("annual_retirement_spend", "Annual retirement spend ($)", 60_000, 5_000),
-        ("social_security", "Annual Social Security ($)", 20_000, 1_000),
+        ("annual_retirement_spend", "Annual retirement spend ($)", 5_000),
+        ("social_security", "Annual Social Security ($)", 1_000),
     ],
 }
 
-_EVENT_LABELS = {
-    "inheritance": "Inheritance / windfall",
-    "home_purchase": "Home purchase",
-    "child_birth": "Child",
-    "college_funding": "College funding",
-    "job_change": "Job / income change",
-    "retirement_start": "Retirement",
+
+def _ui_default(kind: str, field_name: str) -> float:
+    value = EVENT_DEFAULTS[kind][field_name]
+    return round(value * 100, 2) if field_name == "mortgage_rate" else value
+
+
+_EVENT_FIELDS: dict[str, list[tuple[str, str, float, float]]] = {
+    kind: [(name, label, _ui_default(kind, name), step) for name, label, step in specs]
+    for kind, specs in _EVENT_SPECS.items()
 }
+
+_EVENT_LABELS = EVENT_LABELS
 
 
 def _resolve_inflation(default_inflation: float) -> float:
@@ -158,18 +164,8 @@ def _resolve_inflation(default_inflation: float) -> float:
 
 
 def _build_events(raw_events: list[dict]) -> list[LifeEvent]:
-    """Instantiate LifeEvent objects from stored UI dicts, skipping invalid ones."""
-    events: list[LifeEvent] = []
-    for raw in raw_events:
-        kind = raw["kind"]
-        cls = EVENT_TYPES[kind]
-        params = {k: v for k, v in raw.items() if k != "kind"}
-        # child_birth: 0 college_start_offset means "no college block".
-        if kind == "child_birth" and not params.get("college_start_offset"):
-            params.pop("college_start_offset", None)
-            params.pop("college_cost", None)
-        events.append(cls(**params))
-    return events
+    """Instantiate LifeEvent objects from stored UI dicts."""
+    return [build_event(raw) for raw in raw_events]
 
 
 def _render_life_timeline() -> None:

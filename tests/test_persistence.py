@@ -482,6 +482,30 @@ class TestCrossUserIsolation:
         assert bob_data.voice_call(alice_room) is None
         assert "recap" not in _user_data(alice).voice_call(alice_room)
 
+    def test_a_what_if_chart_survives_the_checkpoint(self, agent, monkeypatch):
+        from src.workflow.graph import load_conversation
+
+        chart = {"ages": [40, 41], "baseline": [1.0, 2.0], "scenario": [1.0, 1.5],
+                 "markers": [{"age": 41, "label": "Child"}]}
+
+        class ScenarioAgent:
+            def run(self, state):
+                if state.messages[-1].content != "what if we have a kid":
+                    return {"messages": [AIMessage(content="Welcome.", name="Goal Planning Agent")],
+                            "final_response": "Welcome."}
+                return {"messages": [AIMessage(content="Lower.", name="Goal Planning Agent",
+                                               additional_kwargs={"scenario": chart})],
+                        "final_response": "Lower.", "scenario": {"chart": chart}}
+
+        monkeypatch.setattr("src.workflow.graph._get_agent", lambda _type: ScenarioAgent())
+        user = _new_user()
+        thread = _user_data(user).active_thread_id()
+        result = _chat(user, thread, "what if we have a kid")
+        assert result["scenario"] == {"chart": chart}
+        assert load_conversation(user, thread)[1].additional_kwargs == {"scenario": chart}
+        # The next turn starts without it (turn_state_reset).
+        assert _chat(user, thread, "thanks")["scenario"] is None
+
     def test_thread_without_user_is_refused(self, agent):
         from src.workflow.graph import run_workflow
 

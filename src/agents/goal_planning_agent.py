@@ -2,13 +2,18 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+from datetime import date
+from typing import Any, Optional
 
 from langchain_core.messages import AIMessage
 
 from src.agents.base_agent import BaseAgent
+from src.core.config import get_settings
+from src.core.llm import message_text
 from src.core.state import FinnieState
 from src.data.fred_client import FredClient
+from src.planning.scenario import RETURNS, extract_scenario, format_scenario, looks_like_what_if, run_scenario
+from src.workflow.classify import previous_turn
 
 
 def _project_savings(
@@ -47,11 +52,15 @@ def _years_to_goal(
     return float("inf")
 
 
-_RETURN_ASSUMPTIONS = {
-    "conservative": 0.05,   # 60/40 portfolio
-    "moderate": 0.07,       # classic balanced portfolio
-    "aggressive": 0.09,     # stock-heavy portfolio
-}
+# conservative: 60/40 portfolio; moderate: classic balanced; aggressive: stock-heavy.
+# One table for the agent, the Goals tab and "what if" scenarios.
+_RETURN_ASSUMPTIONS = RETURNS
+
+
+def _saved_plan(profile) -> Optional[dict[str, Any]]:
+    """The Goals tab's saved life-event plan (hydrate puts it in profile.goals), or None."""
+    plan = next((g for g in profile.goals if g.get("type") == "life_timeline"), None)
+    return {k: v for k, v in plan.items() if k != "type"} if plan else None
 
 
 class GoalPlanningAgent(BaseAgent):
@@ -87,11 +96,15 @@ class GoalPlanningAgent(BaseAgent):
 
         # Build projection examples
         projections = self._build_projection_examples(annual_return, risk)
+        # "What if we have a kid in 2028?": the planning engine's figures, not the model's.
+        scenario = self._scenario(state)
 
         context = f"""
 {self._get_user_context_str(state)}
 
 {self._saved_plan_str(profile)}
+
+{format_scenario(scenario) if scenario else ""}
 
 CURRENT ECONOMIC ENVIRONMENT (from FRED):
 {rate_env_str}
@@ -107,17 +120,48 @@ PROJECTION EXAMPLES FOR PLANNING PURPOSES:
         response_text = self._invoke_llm(state, context)
         response_text = self._add_disclaimer(response_text)
 
+        # The chart travels with the saved answer, so a redrawn chat still shows it.
+        extra = {"scenario": scenario["chart"]} if scenario else {}
         return {
-            "messages": [AIMessage(content=response_text, name=self.name)],
+            "messages": [AIMessage(content=response_text, name=self.name, additional_kwargs=extra)],
             "final_response": response_text,
+            "scenario": scenario,
         }
+
+    def _scenario(self, state: FinnieState) -> Optional[dict[str, Any]]:
+        """The question's "what if" projected on the saved plan, or None."""
+        question = self._latest_question(state)
+        if not looks_like_what_if(question):
+            return None
+        settings = get_settings()
+        plan = _saved_plan(state.user_profile)
+        today = date.today()
+        previous, _ = previous_turn(state.messages)
+        request = extract_scenario(question, plan, today, previous_question=previous,
+                                   model=settings.llm.classifier_model)
+        if request is None:
+            return None
+        try:
+            result = run_scenario(plan, request, today, max_horizon=settings.planning.max_horizon_years,
+                                  max_events=settings.planning.max_events,
+                                  inflation=settings.planning.default_inflation)
+        except Exception as exc:  # noqa: BLE001 — an impossible event (say, a negative price): answer without it
+            self._logger.warning("scenario_failed", error_type=type(exc).__name__)
+            return None
+        self._logger.info("scenario_projected", events=len(result["events"]),
+                          example_baseline=result["example_baseline"], assumed=len(result["assumed"]))
+        return result
+
+    @staticmethod
+    def _latest_question(state: FinnieState) -> str:
+        humans = [m for m in state.messages if getattr(m, "type", None) == "human"]
+        return message_text(humans[-1]) if humans else ""
 
     def _saved_plan_str(self, profile) -> str:
         """The life-event plan the user saved on the Goals tab, if any."""
-        plan = next((g for g in profile.goals if g.get("type") == "life_timeline"), None)
+        plan = _saved_plan(profile)
         if not plan:
             return "USER'S SAVED LIFE-EVENT PLAN: none saved on the Goals tab."
-        plan = {k: v for k, v in plan.items() if k != "type"}
         return (
             "USER'S SAVED LIFE-EVENT PLAN (from the Goals tab; reference it when relevant):\n"
             + json.dumps(plan, indent=2, sort_keys=True, default=str)

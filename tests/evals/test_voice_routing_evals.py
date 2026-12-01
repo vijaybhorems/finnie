@@ -272,3 +272,51 @@ class TestVoiceAnswers:
         mean = sum(r["score"] for r in self.results) / len(self.results)
         print(f"\nmean naturalness {mean:.2f}/5 over {len(self.results)} answers")
         assert mean >= 4.0
+
+
+# "What if" questions (src/planning/scenario.py), on a saved Goals plan. The
+# planning engine does the arithmetic: a written answer quotes its figures
+# exactly, and a discreet voice answer keeps them off the audio.
+SAVED_PLAN = {"type": "life_timeline", "start_age": 38, "horizon": 27, "current_savings": 120_000,
+              "monthly_contribution": 1_500, "risk_tolerance": "moderate", "events": []}
+WHAT_IF_CASES = [
+    "what if we have a kid in twenty twenty eight",
+    "what if i get a fifteen thousand dollar raise next year",
+    "what if we buy a five hundred thousand dollar house in twenty thirty with a hundred thousand down",
+]
+
+
+_SPOKEN_AMOUNT = re.compile(r"\b(hundred|thousand|million|billion)\b|\b\d+\s*k\b", re.IGNORECASE)
+
+
+def _money(value: float) -> str:
+    return f"-${abs(value):,.0f}" if value < 0 else f"${value:,.0f}"
+
+
+class TestWhatIfAnswers:
+    @pytest.mark.parametrize("query", WHAT_IF_CASES, ids=["child", "raise", "home"])
+    def test_a_written_answer_quotes_the_engines_figures(self, query):
+        from src.workflow.graph import run_workflow
+
+        result = run_workflow(query, user_profile={"goals": [SAVED_PLAN]})
+        scenario = result["scenario"]
+        assert result["agent_used"] == "goal_planning" and scenario, result["final_response"]
+        quoted = [_money(scenario[side]["ending_net_worth"]) for side in ("baseline", "scenario")]
+        print(f"\n[{query}] {quoted} {scenario['difference_pct']}%\n  {result['final_response'][:400]}")
+        assert any(figure in result["final_response"] for figure in quoted), result["final_response"]
+
+    @pytest.mark.parametrize("query", WHAT_IF_CASES, ids=["child", "raise", "home"])
+    def test_a_discreet_voice_answer_keeps_the_figures_on_screen(self, query):
+        from src.agents.base_agent import _DISCLAIMER
+        from src.workflow.graph import run_workflow
+
+        result = run_workflow(query, user_profile={"goals": [SAVED_PLAN]}, channel="voice")
+        assert result["agent_used"] == "goal_planning" and result["scenario"]
+        body = result["final_response"].replace(_DISCLAIMER, "").strip()
+        spoken = _spoken(result["final_response"])
+        print(f"\n[voice: {query}] {result['scenario']['difference_pct']}%\n  {spoken}")
+        assert len(body.split()) <= MAX_WORDS, body
+        assert not _AMOUNT.search(body), f"dollar amount in a discreet answer: {body}"
+        # An assumed amount said in words ("fifteen thousand a year") is still an amount.
+        assert not _SPOKEN_AMOUNT.search(body), f"amount in words in a discreet answer: {body}"
+        assert AMOUNT_ON_SCREEN not in spoken, spoken

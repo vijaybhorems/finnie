@@ -101,6 +101,9 @@ class FinnieState(BaseModel):
     # Data payloads
     financial_data: FinancialData = Field(default_factory=FinancialData)
     rag_context: list[str] = Field(default_factory=list)
+    # A "what if" the goal agent projected this turn (src/planning/scenario.py):
+    # figures plus a "chart" of both projections, for the page. Set per turn.
+    scenario: Optional[dict[str, Any]] = None
 
     # Final response assembled by nodes
     final_response: str = ""

@@ -319,6 +319,7 @@ def _format_result(result: dict[str, Any], fallback_messages: list) -> dict[str,
         else dict(financial_data or {}),
         "rag_context": result.get("rag_context", []),
         "cache_hit": bool(result.get("cache_hit", False)),
+        "scenario": result.get("scenario"),
         "messages": result.get("messages", fallback_messages),
     }
 

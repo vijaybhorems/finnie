@@ -299,7 +299,8 @@ class FinnieVoiceAgent(Agent):
                     self._prev_answer = sink.get("final_response") or ""
                 loop.call_soon_threadsafe(queue.put_nowait, END)
                 # The full written answer, for the page, even if the user cut the speech short.
-                answer = answer_event(turn_no, sink.get("agent_used"), sink.get("final_response"))
+                answer = answer_event(turn_no, sink.get("agent_used"), sink.get("final_response"),
+                                      chart=(sink.get("scenario") or {}).get("chart"))
                 try:
                     asyncio.run_coroutine_threadsafe(to_page(answer), loop)
                 except RuntimeError:

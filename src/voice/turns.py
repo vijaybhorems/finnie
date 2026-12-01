@@ -6,7 +6,8 @@ Pure (no LiveKit), so CI tests it. The worker wires it to LiveKit events.
   securities line when the turn is about specific securities. Said first so an interruption can't
   cut them off (design doc, Open question 3). Each is said once per call: the worker passes the
   lines already said: repeated before every market answer they grated (user feedback
-  2026-11-30), and the written answer on the page keeps its disclaimer every turn.
+  2026-11-30), and the written answer on the page keeps its disclaimer every turn. A line the
+  caller cut off isn't counted as said (`unheard()`), so a later turn says it again.
 - `spoken_answer()`: turns the graph's token stream into speech, with the
   slow-turn notice at `slow_turn_notice_seconds`, an apology and a stop at
   `slow_turn_abandon_seconds` with no first token, and an apology if the
@@ -55,8 +56,7 @@ def needs_securities_line(agent: str, tickers: list[str]) -> bool:
 def preamble(verdict: Any, filler: bool = True, said: Collection[str] = ()) -> list[str]:
     """Lines to say before the answer, given the classifier's verdict (or None).
 
-    `said`: lines already spoken this call, left out. After the first market turn the
-    shared data is warm (prefetch), so later ones need the filler less anyway.
+    `said`: lines already spoken this call, left out.
     """
     if verdict is None or not getattr(verdict, "on_topic", False):
         return []
@@ -68,6 +68,16 @@ def preamble(verdict: Any, filler: bool = True, said: Collection[str] = ()) -> l
     if needs_securities_line(agent, named):
         lines.append(SECURITIES_LINE)
     return [line for line in lines if line not in said]
+
+
+def unheard(lines: Collection[str], spoken: str) -> list[str]:
+    """Preamble `lines` the caller didn't hear in full, given what played of an interrupted turn.
+
+    LiveKit keeps only the played text in an interrupted item, so a line cut off
+    is missing or partial in `spoken`: the worker says it again on a later turn.
+    """
+    played = " ".join((spoken or "").split())
+    return [line for line in lines if line not in played]
 
 
 def heard_answer(spoken: str) -> str:

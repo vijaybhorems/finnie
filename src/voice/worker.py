@@ -74,6 +74,7 @@ from src.voice.turns import (  # noqa: E402
     heard_answer,
     preamble,
     spoken_answer,
+    unheard,
 )
 
 logger = get_logger("finnie.voice")
@@ -126,6 +127,7 @@ class FinnieVoiceAgent(Agent):
         self.turns: list[dict[str, Any]] = []
         self.turn_no = 0  # numbers the page's answer cards; 0 is the opening disclaimer
         self._said_preamble: set[str] = set()  # filler and securities lines: once per call
+        self._turn_preamble: list[str] = []  # this turn's, until heard in full
         # Speculation state for the turn being spoken.
         self._finals: list[str] = []
         self._interim = ""
@@ -230,6 +232,8 @@ class FinnieVoiceAgent(Agent):
     def note_interrupted(self, spoken: str) -> None:
         """The user cut in; tell the next turn what they heard of the answer."""
         self._heard_before_interrupt = heard_answer(spoken) or None
+        # A preamble line cut off wasn't heard: say it again on a later turn.
+        self._said_preamble.difference_update(unheard(self._turn_preamble, spoken))
 
     async def llm_node(
         self,
@@ -251,6 +255,7 @@ class FinnieVoiceAgent(Agent):
                 yield TURN_LIMIT  # instead of answering; _enforce_limits ends the call after it
                 return
         heard, self._heard_before_interrupt = self._heard_before_interrupt, None
+        self._turn_preamble = []
         self.turn_no += 1
         turn_no = self.turn_no
         started = time.perf_counter()
@@ -313,6 +318,7 @@ class FinnieVoiceAgent(Agent):
 
         lines = await verdict
         verdict_s = round(time.perf_counter() - started, 3)
+        self._turn_preamble = lines
         for line in lines:
             self._said_preamble.add(line)
             yield line

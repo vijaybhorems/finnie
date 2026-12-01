@@ -17,6 +17,7 @@ from src.voice.turns import (
     TurnOutcome,
     heard_answer,
     preamble,
+    unheard,
     spoken_answer,
 )
 
@@ -65,6 +66,15 @@ def test_heard_answer_drops_the_preamble():
     spoken = f"{FILLERS['market_analysis']} {SECURITIES_LINE} Apple is trading  around"
     assert heard_answer(spoken) == "Apple is trading around"
     assert heard_answer(SECURITIES_LINE) == ""
+
+
+def test_unheard_lists_preamble_lines_the_caller_never_heard_in_full():
+    """An interrupted item keeps only what played, so a cut line is missing or partial in it."""
+    filler, lines = FILLERS["market_analysis"], [FILLERS["market_analysis"], SECURITIES_LINE]
+    assert unheard(lines, "") == lines
+    assert unheard(lines, f"{filler} This isn't a") == [SECURITIES_LINE]
+    assert unheard(lines, f"{filler}{SECURITIES_LINE}Apple is") == []  # cut during the answer
+    assert unheard(lines, f"{filler}  {SECURITIES_LINE}") == []
 
 
 async def _speak(items, *, notice=0.05, abandon=0.15, failed=lambda: False, delay=0.0, discreet=False):

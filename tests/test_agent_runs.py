@@ -174,3 +174,69 @@ class TestMarketTickersFromClassifier:
     def test_without_classifier_tickers_a_name_fetches_nothing_extra(self):
         prices, rsi = self._run("How is Apple stock doing today?", [])
         assert "AAPL" not in prices and not rsi
+
+
+NO_SCENARIO = object()
+
+
+class TestGoalScenarios:
+    """A "what if" reaches the model as the planning engine's figures, and the page as a chart."""
+
+    PLAN = {"type": "life_timeline", "start_age": 40, "horizon": 25, "current_savings": 100_000,
+            "monthly_contribution": 2_000, "risk_tolerance": "moderate", "events": []}
+
+    def _run(self, query: str, reply=None, goals=None):
+        from src.planning.scenario import EventSpec, ScenarioRequest
+
+        if reply is None:
+            reply = ScenarioRequest(is_what_if=True, events=[EventSpec(kind="child_birth", year=2028)])
+        elif reply is NO_SCENARIO:
+            reply = None  # what extract_scenario returns for "not a scenario" or a failed call
+        llm = _fake_llm()
+        calls: list = []
+
+        def extract(question, plan, today, previous_question="", model=None):
+            calls.append((question, plan, previous_question))
+            return reply
+
+        state = FinnieState(messages=[HumanMessage(content=query)],
+                            user_profile=UserProfile(goals=goals if goals is not None else [self.PLAN]))
+        with ExitStack() as stack:
+            stack.enter_context(patch("src.agents.base_agent.get_llm", return_value=llm))
+            stack.enter_context(patch("src.agents.goal_planning_agent.extract_scenario", side_effect=extract))
+            _patch_goal(stack)
+            from src.agents.goal_planning_agent import GoalPlanningAgent
+
+            result = GoalPlanningAgent().run(state)
+        context = llm.calls[0][0].content[-1]["text"]
+        return result, context, calls
+
+    def test_a_what_if_sends_the_engines_figures_and_returns_the_chart(self):
+        result, context, calls = self._run("What if we have a kid in 2028?")
+        assert calls[0][1]["start_age"] == 40 and "type" not in calls[0][1]  # the saved plan, as stored
+        assert "SCENARIO RESULT" in context and "Child in 2028 (age 42)" in context
+        scenario = result["scenario"]
+        assert f"${scenario['scenario']['ending_net_worth']:,.0f}" in context
+        assert result["messages"][0].additional_kwargs == {"scenario": scenario["chart"]}
+
+    def test_a_plain_goal_question_makes_no_extraction_call(self):
+        result, context, calls = self._run("How much do I need to retire at 55?")
+        assert calls == [] and result["scenario"] is None
+        assert "SCENARIO RESULT" not in context
+        assert result["messages"][0].additional_kwargs == {}
+
+    def test_no_scenario_from_the_model_answers_as_before(self):
+        result, context, calls = self._run("What if markets crash?", reply=NO_SCENARIO)
+        assert len(calls) == 1  # asked, and extract_scenario found nothing to project
+        assert result["scenario"] is None and "SCENARIO RESULT" not in context
+
+    def test_an_impossible_event_is_dropped_not_fatal(self):
+        from src.planning.scenario import EventSpec, ScenarioRequest
+
+        bad = ScenarioRequest(is_what_if=True, events=[EventSpec(kind="inheritance", year=2027, amount=-1)])
+        result, context, _ = self._run("What if I inherit nothing?", reply=bad)
+        assert result["scenario"] is None and result["final_response"].startswith("Educational answer.")
+
+    def test_without_a_saved_plan_the_example_is_flagged(self):
+        result, context, _ = self._run("What if we have a kid in 2028?", goals=[])
+        assert result["scenario"]["example_baseline"] is True and "EXAMPLE plan" in context

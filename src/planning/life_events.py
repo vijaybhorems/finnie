@@ -164,3 +164,45 @@ EVENT_TYPES: dict[str, type[LifeEvent]] = {
         RetirementStart,
     )
 }
+
+
+# What each kind is called on screen and in answers.
+EVENT_LABELS: dict[str, str] = {
+    "inheritance": "Inheritance / windfall",
+    "home_purchase": "Home purchase",
+    "child_birth": "Child",
+    "college_funding": "College funding",
+    "job_change": "Job / income change",
+    "retirement_start": "Retirement",
+}
+
+# Default parameters per kind, shared by the Goals tab's event builder and the
+# goal agent's "what if" scenarios (src/planning/scenario.py), so a value the
+# user didn't give is the same everywhere. Model units: rates are fractions.
+# child_birth's college_start_offset 0 means "no college block" (build_event).
+EVENT_DEFAULTS: dict[str, dict[str, float]] = {
+    "inheritance": {"amount": 50_000},
+    "home_purchase": {"price": 400_000, "down_payment": 80_000, "mortgage_rate": 0.06, "term_years": 30},
+    "child_birth": {"annual_cost": 15_000, "dependent_years": 18, "college_start_offset": 0,
+                    "college_cost": 30_000, "college_years": 4},
+    "college_funding": {"annual_cost": 30_000, "years": 4},
+    "job_change": {"annual_income_delta": 15_000},
+    "retirement_start": {"annual_retirement_spend": 60_000, "social_security": 20_000},
+}
+
+_INT_FIELDS = {"term_years", "dependent_years", "college_start_offset", "college_years", "years", "year_offset"}
+
+
+def build_event(raw: dict) -> LifeEvent:
+    """A LifeEvent from a stored or extracted dict ({"kind", "year_offset", ...}).
+
+    Raises on an unknown kind or invalid values (pydantic). child_birth with no
+    (or 0) college_start_offset has no college block.
+    """
+    kind = raw["kind"]
+    cls = EVENT_TYPES[kind]
+    params = {k: (int(v) if k in _INT_FIELDS and v is not None else v) for k, v in raw.items() if k != "kind"}
+    if kind == "child_birth" and not params.get("college_start_offset"):
+        params.pop("college_start_offset", None)
+        params.pop("college_cost", None)
+    return cls(**params)

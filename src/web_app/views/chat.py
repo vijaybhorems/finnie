@@ -83,6 +83,8 @@ def render_chat_page() -> None:
         role = msg["role"]
         with st.chat_message(role, avatar=_USER_AVATAR if role == "user" else _FINNIE_AVATAR):
             st.markdown(render_safe(msg["content"]))
+            if msg.get("chart"):
+                _render_chart(msg["chart"])
             if role == "assistant" and "agent" in msg:
                 st.markdown(_agent_chip(msg), unsafe_allow_html=True)
 
@@ -125,6 +127,23 @@ def _render_empty_state() -> None:
                 if col.button(f"{icon}\u2002{prompt}", key=f"qp_{i}", use_container_width=True):
                     st.session_state.pending_prompt = prompt
                     st.rerun()
+
+
+def _render_chart(chart: dict) -> None:
+    """A "what if" projection: the current plan and the scenario, by age."""
+    import pandas as pd
+
+    try:
+        frame = pd.DataFrame(
+            {"Current plan": chart["baseline"], "What if": chart["scenario"]},
+            index=pd.Index(chart["ages"], name="Age"),
+        )
+    except (KeyError, TypeError, ValueError):  # a malformed saved chart: the answer alone
+        return
+    st.line_chart(frame, height=220, color=["#8A99A8", "#2E86DE"], y_label="Net worth ($)")
+    markers = [f"{m['label']} at {m['age']}" for m in chart.get("markers") or [] if "label" in m and "age" in m]
+    if markers:
+        st.caption("Projected by Finnie's planning engine. Events: " + ", ".join(markers) + ".")
 
 
 def _agent_chip(msg: dict) -> str:
@@ -193,6 +212,9 @@ def _display_messages(messages: list) -> list[dict]:
             agent = AGENT_NAMES.get(message.name or "", message.name)
             if agent in _AGENT_LABELS:
                 entry["agent"] = agent
+            chart = (getattr(message, "additional_kwargs", None) or {}).get("scenario")
+            if chart:  # a "what if" projection, saved with its answer
+                entry["chart"] = chart
             shown.append(entry)
     return shown
 
@@ -242,6 +264,7 @@ def _process_message(user_input: str) -> None:
             "agent": agent_used,
             "reasoning": reasoning,
             "cached": bool(result.get("cache_hit", False)),
+            "chart": (result.get("scenario") or {}).get("chart"),
         })
 
         # Learn lasting facts from what the user said, in the background — the

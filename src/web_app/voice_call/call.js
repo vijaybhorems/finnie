@@ -219,16 +219,17 @@ class Call {
     let card = this.cards.get(turn);
     if (!card) {
       card = el("div", turn === 0 ? "fv-card fv-opening" : "fv-card");
-      card.append(el("div", "fv-answer"), el("div", "fv-meta"), el("div", "fv-said"));
+      card.append(el("div", "fv-answer"), el("div", "fv-chart"), el("div", "fv-meta"), el("div", "fv-said"));
       this.cards.set(turn, card);
       this.append(card);
     }
     return card;
   }
 
-  showAnswer({ turn, agent, answer }) {
+  showAnswer({ turn, agent, answer, chart }) {
     const card = this.card(turn);
     card.querySelector(".fv-answer").innerHTML = renderMarkdown(answer || "");
+    card.querySelector(".fv-chart").innerHTML = chart ? renderChart(chart) : "";
     const label = this.ui.labels[agent];
     card.querySelector(".fv-meta").innerHTML = label ? `<span class="fv-chip">${escapeHtml(label)}</span>` : "";
   }
@@ -409,4 +410,38 @@ export function renderMarkdown(markdown) {
   flushPara();
   flushList();
   return out.join("");
+}
+
+// A "what if" projection (scenario["chart"] from the worker): the current plan
+// and the scenario as two lines by age, with event markers. Numbers only reach
+// the SVG as coordinates; labels are escaped. Anything malformed draws nothing.
+export function renderChart(chart) {
+  const ages = Array.isArray(chart?.ages) ? chart.ages.map(Number) : [];
+  const base = Array.isArray(chart?.baseline) ? chart.baseline.map(Number) : [];
+  const scen = Array.isArray(chart?.scenario) ? chart.scenario.map(Number) : [];
+  const n = ages.length;
+  if (n < 2 || base.length !== n || scen.length !== n || ![...ages, ...base, ...scen].every(Number.isFinite)) {
+    return "";
+  }
+  const W = 320, H = 140, L = 44, R = 8, T = 8, B = 20;
+  const lo = Math.min(0, ...base, ...scen), hi = Math.max(...base, ...scen) || 1;
+  const x = (age) => L + ((age - ages[0]) / (ages[n - 1] - ages[0] || 1)) * (W - L - R);
+  const y = (v) => T + (1 - (v - lo) / (hi - lo || 1)) * (H - T - B);
+  const path = (vals) => vals.map((v, i) => `${i ? "L" : "M"}${x(ages[i]).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  const money = (v) => (Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : `$${Math.round(v / 1e3)}k`);
+  const markers = (Array.isArray(chart.markers) ? chart.markers : [])
+    .filter((m) => Number.isFinite(Number(m?.age)) && m.age >= ages[0] && m.age <= ages[n - 1])
+    .map((m) => {
+      const mx = x(Number(m.age)).toFixed(1);
+      return `<line class="fv-chart-mark" x1="${mx}" x2="${mx}" y1="${T}" y2="${H - B}"/>`
+        + `<text class="fv-chart-label" x="${mx}" y="${T + 9}">${escapeHtml(String(m.label ?? ""))}</text>`;
+    }).join("");
+  return `<svg class="fv-chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Projection: current plan and what if">`
+    + `<text class="fv-chart-axis" x="${L - 4}" y="${y(hi) + 4}" text-anchor="end">${money(hi)}</text>`
+    + `<text class="fv-chart-axis" x="${L - 4}" y="${y(lo)}" text-anchor="end">${money(lo)}</text>`
+    + `<text class="fv-chart-axis" x="${L}" y="${H - 4}">${ages[0]}</text>`
+    + `<text class="fv-chart-axis" x="${W - R}" y="${H - 4}" text-anchor="end">age ${ages[n - 1]}</text>`
+    + markers
+    + `<path class="fv-chart-base" d="${path(base)}"/><path class="fv-chart-scen" d="${path(scen)}"/></svg>`
+    + `<div class="fv-chart-key"><span class="fv-key-base">Current plan</span><span class="fv-key-scen">What if</span></div>`;
 }

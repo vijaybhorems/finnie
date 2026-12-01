@@ -112,3 +112,18 @@
   /* Mute and End share a second row as wide buttons, easy to hit with a thumb. */
   .fv-bar button { flex: 1 1 40%; padding: .55rem .9rem; }
 }
+
+/* "What if" projection under an answer (renderChart in call.js) */
+.fv-chart:empty { display: none; }
+.fv-chart { margin-top: .5rem; }
+.fv-chart-svg { width: 100%; max-width: 420px; height: auto; display: block; }
+.fv-chart-base, .fv-chart-scen { fill: none; stroke-width: 2; }
+.fv-chart-base { stroke: #8A99A8; stroke-dasharray: 4 3; }
+.fv-chart-scen { stroke: #2E86DE; }
+.fv-chart-mark { stroke: #C7D0D9; stroke-width: 1; }
+.fv-chart-axis, .fv-chart-label { font-size: 9px; fill: #5B6B7A; }
+.fv-chart-label { text-anchor: middle; }
+.fv-chart-key { display: flex; gap: .9rem; font-size: .75rem; color: #5B6B7A; margin-top: .15rem; }
+.fv-chart-key span::before { content: ""; display: inline-block; width: 14px; height: 2px; margin-right: .3rem; vertical-align: middle; }
+.fv-key-base::before { background: #8A99A8; }
+.fv-key-scen::before { background: #2E86DE; }

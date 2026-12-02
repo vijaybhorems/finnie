@@ -11,7 +11,7 @@ from langchain_core.messages import BaseMessage, SystemMessage
 from src.agents.prompts import load_prompt, shared_system_prompt
 from src.core.config import get_settings
 from src.core.llm import get_llm, message_text, token_usage
-from src.core.state import FinnieState, trim_history
+from src.core.state import FinnieState, UserProfile, trim_history
 from src.utils.logger import get_logger
 
 # Exceptions that indicate a transient network issue and are safe to retry.
@@ -58,15 +58,44 @@ The user is talking to Finnie by voice and will hear this answer, not read it.
 - If the topic needs more, end with one short offer to go deeper on a specific part, as a question.
 - This overrides any length or formatting guidance above. The rules about not recommending specific securities still apply."""
 
-# Voice, discreet (the default, design doc Open question 4): the full answer
-# with its figures is on the user's screen. src/voice/speech.py masks any
-# dollar figure that gets through anyway.
-_DISCREET_AMOUNTS = """- Don't say any dollar amount: no balances, prices, holding sizes, share counts, limits, or figures in examples. Anything written as a dollar amount is replaced with "the amount on your screen" before it is spoken, so a sentence built around one will sound broken. Use percentages, multiples and proportions instead ("up about six percent, mostly in tech", "a ratio of twenty means paying twenty times a year's earnings"). If they ask for an amount, say it's on their screen."""
+# Voice, discreet (the default, design doc Open question 4): figures go in
+# brackets, which the screen shows and src/voice/speech.py drops from speech;
+# it masks any other dollar figure that gets through.
+_DISCREET_AMOUNTS = """- Don't say any dollar amount aloud: no balances, prices, holding sizes, share counts, limits, or figures in examples. Say percentages, multiples and proportions instead ("up about six percent, mostly in tech", "a ratio of twenty means paying twenty times a year's earnings").
+- The written answer is shown on the user's screen, so put the exact dollar figures there in square brackets, right after the words they belong to: "Nvidia is up about three percent today [$156.67]." Bracketed text is not spoken, so each sentence must read naturally without it. Any dollar figure outside brackets is replaced with "the amount on your screen" when spoken, so never build a sentence around one. If they ask for an amount, give it in brackets and say it's on their screen."""
 _SPOKEN_AMOUNTS = """- The user turned on spoken amounts: dollar figures may be said, rounded ("about two thousand dollars a month")."""
 
 _HEARD_MAX_CHARS = 400
 
 _PROFILE_FIELDS = ("knowledge_level", "risk_tolerance", "investment_horizon")
+
+
+def saved_plan_summary(profile: UserProfile) -> str:
+    """One line on the plan the user saved on the Goals tab, or "" if none.
+
+    Every agent gets it, not only goal planning: a portfolio review or a
+    briefing should weigh the goal the user is saving for.
+    """
+    plan = next((g for g in profile.goals if g.get("type") == "life_timeline"), None)
+    if not plan:
+        return ""
+    parts = []
+    if plan.get("start_age") is not None:
+        parts.append(f"age {plan['start_age']} now")
+    if plan.get("horizon") is not None:
+        parts.append(f"a {plan['horizon']}-year horizon")
+    if plan.get("current_savings") is not None:
+        parts.append(f"${plan['current_savings']:,} saved")
+    if plan.get("monthly_contribution") is not None:
+        parts.append(f"${plan['monthly_contribution']:,} a month")
+    if plan.get("risk_tolerance"):
+        parts.append(f"{plan['risk_tolerance']} risk")
+    events = [
+        f"{e.get('label') or e.get('kind')} in {e['year_offset']} years"
+        for e in plan.get("events") or [] if e.get("year_offset") is not None
+    ]
+    line = "Saved Goals plan (set by the user on the Goals tab): " + ", ".join(parts or ["no details"])
+    return line + (f". Planned life events: {'; '.join(events)}." if events else ".")
 
 
 def _interrupted_note(heard: str) -> str:
@@ -179,6 +208,9 @@ class BaseAgent(ABC):
             )
         if "knowledge_level" in unset:
             context += " Explain as for a beginner."
+        plan = saved_plan_summary(profile)
+        if plan:
+            context += f"\n\n{plan}"
         if profile.memories:
             # Per-request (block 3): which memories apply depends on the question.
             lines = "\n".join(

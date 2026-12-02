@@ -188,6 +188,31 @@ class TestMarketTickersFromClassifier:
         prices, rsi = self._run("How is Apple stock doing today?", [])
         assert "AAPL" not in prices and not rsi
 
+    def test_every_named_stock_is_priced_and_rsi_stays_capped(self):
+        """Five companies in one question: the 4th and 5th were once dropped, then called "not indexed"."""
+        tickers = ["GOOGL", "AAPL", "AMZN", "NFLX", "NVDA"]
+        prices, rsi = self._run("Prices for Google, Apple, Amazon, Netflix and Nvidia?", tickers)
+        assert set(tickers) <= prices
+        assert rsi == {"GOOGL", "AAPL", "AMZN"}
+
+    def test_tickers_past_the_cap_are_named_for_the_model(self):
+        from src.agents.market_analysis_agent import MarketAnalysisAgent
+
+        tickers = [f"T{c}" for c in "ABCDEFGHIJ"]  # ten
+        llm = _fake_llm()
+        state = _state("Prices please")
+        state.query_tickers = tickers
+        with ExitStack() as stack:
+            stack.enter_context(patch("src.agents.base_agent.get_llm", return_value=llm))
+            yf = stack.enter_context(patch("src.agents.market_analysis_agent.YFinanceClient"))
+            yf.return_value.get_current_price.return_value = _PRICE
+            yf.return_value.get_sector_performance.return_value = _SECTORS
+            stack.enter_context(patch("src.agents.market_analysis_agent.AlphaVantageClient"))
+            MarketAnalysisAgent().run(state)
+        system = llm.calls[0][0]
+        context = "\n".join(b["text"] if isinstance(b, dict) else str(b) for b in system.content)
+        assert "Not fetched this time (at most 8 tickers per question): TI, TJ." in context
+
 
 NO_SCENARIO = object()
 

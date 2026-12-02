@@ -1,52 +1,58 @@
 # Finnie — AI Finance Assistant 💹
 
-A production-ready multi-agent AI system for democratizing financial education. Built with LangGraph, Claude Sonnet 5, Postgres + pgvector (FAISS when there is no database), and Streamlit.
+A production-ready multi-agent AI system for democratizing financial education. Built with LangGraph, Claude Sonnet 5, Postgres + pgvector (FAISS when there is no database), and Streamlit, with optional voice calls over LiveKit (Deepgram speech in, ElevenLabs speech out).
 
 Try it out: https://finnie-app-eycr2lj5ga-uc.a.run.app/
 
 ## Architecture Overview
 
 ```
-User query (signed in with Google)
-    │
-    ▼
+User (signed in with Google)
+    │ typed in Chat / tabs                 │ spoken, Talk button (optional)
+    ▼                                      ▼
+Streamlit app (Cloud Run)            Voice worker (Cloud Run worker pool)
+    │                                  LiveKit ─ Deepgram STT ─ ElevenLabs TTS
+    │                                      │ same graph, channel="voice"
+    ▼                                      ▼
 ┌──────────────────────────────────────────────────────────────────────────┐
 │  LangGraph Workflow                                                      │
 │                                                                          │
 │  ┌───────────┐ miss ┌──────────┐   ┌────────────┐   ┌───────────────┐    │
-│  │ FAQ cache │─────▶│ hydrate  │──▶│  classify  │──▶│ Agent (1 of 6)│    │
-│  │ exact, or │      │ saved    │   │ guardrail +│   │ RAG · live    │    │
-│  │ cos ≥ 0.92│      │ profile, │   │ router in  │   │ data · cached │    │
-│  └─────┬─────┘      │ memories │   │ one call   │   │ prompt prefix │    │
-│        │ hit        └──────────┘   └─────┬──────┘   └────────┬──────┘    │
-│        │                                 │ off-topic         ▼           │
-│        │                                 │           faq_cache_write     │
+│  │ FAQ cache │─────▶│ hydrate  │──▶│  classify  │──▶│ Agent (1 of 7)│    │
+│  │ exact, or │      │ profile, │   │ guardrail +│   │ RAG · live    │    │
+│  │ cos ≥ 0.92│      │ holdings,│   │ router +   │   │ data · cached │    │
+│  └─────┬─────┘      │ plan,    │   │ tickers in │   │ prompt prefix │    │
+│        │ hit        │ memories │   │ one call   │   └────────┬──────┘    │
+│        │            └──────────┘   └─────┬──────┘            ▼           │
+│        │                                 │ off-topic   faq_cache_write   │
 │        ▼                                 ▼                   │           │
 │       END ◀──────── canned refusal ──────┘ ◀─────────────────┘           │
 └──────────────────────────────────────────────────────────────────────────┘
-    │                                 after the answer
-    ▼                                       ▼
-Streamlit UI (Chat / Portfolio /      memory extraction
-Market / Goals)                       (background thread)
+    │ after the answer                     │ after the call
+    ▼                                      ▼
+memory extraction (background)       memories · call recap · usage summary
 
-Postgres + pgvector: knowledge base, FAQ cache, chat threads, user data, memories
+Postgres + pgvector: knowledge base, FAQ cache, chat and call threads, user data, memories
 ```
 
-- **FAQ cache** (`src/workflow/faq_cache.py`): a repeated or reworded education question is answered from the cache with no LLM call. Only answers that are safe to reuse are stored: general Q&A and tax education, with no live data and no personal memories. Entries expire when the knowledge base or tax year changes.
-- **classify** (`src/workflow/classify.py`): one structured-output call decides whether the question is in scope and which agent handles it. It is a fail-closed gate: a blocklist rejects obvious NSFW/unsafe terms without an LLM call, and any classifier error or malformed output also rejects. A broken gate can only make Finnie more restrictive, never bypass safety.
+- **FAQ cache** (`src/workflow/faq_cache.py`): a repeated or reworded education question is answered from the cache with no LLM call. Only answers that are safe to reuse are stored: general Q&A and tax education, with no live data, no named company and no personal memories. Entries expire when the knowledge base or tax year changes. Voice calls skip it.
+- **hydrate** (`src/workflow/hydrate.py`): loads the signed-in user's saved profile, holdings, Goals plan and memories (the ones relevant to the question, plus their goals) so every agent can personalise its answer.
+- **classify** (`src/workflow/classify.py`): one structured-output call decides whether the question is in scope, which agent handles it, whether it needs macro data, and which companies and tickers it names ("Apple" → AAPL). It is a fail-closed gate: a blocklist rejects obvious NSFW/unsafe terms without an LLM call, and any classifier error or malformed output also rejects. A broken gate can only make Finnie more restrictive, never bypass safety. Follow-ups ("what about Nvidia?") are classified with the previous turn as context.
+- **Company lookup** (`src/data/companies.py`): companies the user names are resolved with Yahoo Finance search, which knows listings newer than the model, and brings their recent news in the same call.
 - **Agents**: answers stream token by token. Each agent's stable system prompt is cached on Anthropic's side, and agents that call several data providers call them concurrently.
 - **Circuit breakers**: each external data client (yFinance, Alpha Vantage, FRED, NewsAPI) is wrapped in its own breaker (`src/utils/circuit_breaker.py`). It opens after repeated failures and self-tests with a half-open probe before closing again.
 
-### Six Specialized Agents
+### Seven Specialized Agents
 
 | Agent | Data Sources | Responsibility |
 |-------|-------------|----------------|
-| **Finance Q&A** | FRED API + RAG KB | General financial education |
-| **Portfolio Analysis** | yFinance + Alpha Vantage | Holdings metrics, diversification |
-| **Market Analysis** | Alpha Vantage + yFinance | Real-time quotes, RSI, MACD, sectors |
-| **Goal Planning** | FRED API | Retirement/savings projections |
-| **News Synthesizer** | NewsAPI + RSS + SEC EDGAR | News contextualization |
+| **Finance Q&A** | RAG KB + FRED API + company lookup | General financial education |
+| **Portfolio Analysis** | yFinance + saved holdings | Holdings metrics, diversification, tied to the user's goals |
+| **Market Analysis** | yFinance + Alpha Vantage + company lookup | Live quotes (up to 8 tickers per question), RSI, index and sector moves |
+| **Goal Planning** | FRED API + planning engine | Retirement/savings projections; "what if" questions answered by the deterministic engine |
+| **News Synthesizer** | NewsAPI + RSS + SEC EDGAR + Yahoo company news | News contextualization |
 | **Tax Education** | RAG KB + Static IRS data | Tax concepts, account types |
+| **Briefing** | Indexes + largest holdings + headlines + FRED | "Brief me": one rundown of the user's holdings, the market, the news and the macro picture |
 
 ### Tech Stack
 
@@ -57,17 +63,18 @@ Postgres + pgvector: knowledge base, FAQ cache, chat threads, user data, memorie
 | Database | PostgreSQL + pgvector (Cloud SQL in production); in-memory when `DATABASE_URL` is unset |
 | Retrieval | Hybrid pgvector search (cosine + full text, rank fusion); FAISS without a database. Embeddings: sentence-transformers `all-MiniLM-L6-v2` |
 | Caching | Semantic FAQ cache; Anthropic prompt caching; Redis data cache (fallback: in-memory) |
-| Memory | Facts users share in chat, extracted in the background and recalled in later sessions |
-| Market Data | yFinance (free) + Alpha Vantage |
+| Memory | Facts users share in chat or on calls, extracted in the background and recalled in later sessions |
+| Voice (optional) | LiveKit Agents (worker pool), Deepgram Nova-3 speech-to-text, ElevenLabs Flash text-to-speech with Deepgram Aura as backup, Claude Haiku 5.5 classifier |
+| Market Data | yFinance (prices, history, Yahoo search) + Alpha Vantage (RSI) |
 | Macro Data | FRED API |
 | News | NewsAPI + RSS Feeds |
 | UI | Streamlit, behind Google sign-in |
 | Safety Gate | Merged guardrail + router classifier (finance/NSFW scope check, fails closed) |
 | Resilience | Per-provider circuit breaker around each data client |
-| Tracing/Observability | Arize Phoenix + OpenInference |
+| Tracing/Observability | Arize Phoenix + OpenInference; JSON logs with Cloud Logging metrics and alerts for voice |
 | Deployment | Docker Compose / Google Cloud Run + Cloud SQL |
 
-**Model configuration:** the reasoning model is set via `llm.model` in `config.yaml` (default `claude-sonnet-5`), and is shared by the classifier, the memory extractor and all seven agents. `src/core/llm.py` only sends the `temperature` sampling parameter to models that accept it — newer models (Sonnet 5, Opus 4.8/4.7) reject sampling params, so it is omitted for them automatically. Swapping to a more capable model (e.g. `claude-opus-4-8`) or a cheaper one is a one-line config change.
+**Model configuration:** the reasoning model is set via `llm.model` in `config.yaml` (default `claude-sonnet-5`) and used by all seven agents. `llm.classifier_model` (env `FINNIE_CLASSIFIER_MODEL`) gives the classifier its own model; unset, it uses `llm.model`. The voice worker runs its classifier on `claude-haiku-5-5` (`voice.classifier_model`) to save time before the first spoken word. `src/core/llm.py` only sends the `temperature` sampling parameter to models that accept it — newer models reject sampling params, so it is omitted for them automatically. Swapping models is a one-line config change.
 
 ## Setup Instructions
 
@@ -147,33 +154,52 @@ Natural conversation with automatic agent routing:
 - *"What is a P/E ratio?"* → Finance Q&A Agent
 - *"Analyze: AAPL 10 shares @ $150, MSFT 5 @ $300"* → Portfolio Agent
 - *"How do I retire at 55 with $80k/year?"* → Goal Planning Agent
+- *"What if we have a kid in 2028?"* → Goal Planning Agent, projected by the planning engine on your saved Goals plan, with a chart
+- *"Prices for Google, Amazon, Netflix and Nvidia?"* → Market Analysis Agent (company names are resolved live)
 - *"What's happening in the market today?"* → News Synthesizer
+- *"Brief me"* → Briefing Agent: your largest holdings, the market, headlines and macro in one answer
 
-With a database, conversations are saved per user and survive a refresh or restart. Finnie also remembers durable facts you mention, such as *"I'm saving for a house deposit, target 2028"*, and uses them in later conversations. The sidebar's **What Finnie remembers** panel lists those facts, lets you delete any of them or forget everything, and can switch memory off. Anything that looks like an account or card number, an email or a password is filtered out before saving.
+The starter suggestions on an empty chat are one tap away (four on a phone, eight on a wider screen).
+
+With a database, conversations are saved per user and survive a refresh or restart. The active conversation is shared across devices: start a new chat on your laptop and your phone follows it, and a question asked on one device is answered with the turns added on the other. Finnie also remembers durable facts you mention, such as *"I'm saving for a house deposit, target 2028"*, and uses them in later conversations; goals come along on every question, so a portfolio review weighs them. The sidebar's **What Finnie remembers** panel lists those facts, lets you delete any of them or forget everything, and can switch memory off. Anything that looks like an account or card number, an email or a password is filtered out before saving.
 
 ### Portfolio Tab
 1. Enter holdings in the editable table (ticker, shares, avg cost). Your own holdings are saved; the example rows are not.
-2. Click **Fetch Current Data** to see live metrics and charts
-3. Click **Get AI Analysis** for written portfolio assessment. The chat agents see saved holdings too, so *"How diversified is my portfolio?"* works in Chat.
+2. Click **Fetch Current Data** to see live metrics and charts.
+3. Click **Get AI Analysis** for a written assessment, shown below on the same page and kept while you stay on it. One analysis runs at a time, so tapping again while it works doesn't start (or bill) another. The analysis considers your saved Goals plan and goal memories. The chat agents see saved holdings too, so *"How diversified is my portfolio?"* works in Chat.
 
 ### Market Tab
-- View major index performance (SPY, QQQ, DIA, IWM)
-- Sector performance heatmap (requires Alpha Vantage key)
+- Index ETF prices and daily moves (SPY, QQQ, DIA, IWM, GLD, AGG)
+- One-day sector performance, computed from the SPDR sector ETFs (no API key needed)
+- A custom watchlist of up to 10 tickers
 - Historical price charts with volume
 - AI market commentary
 
 ### Goals Tab
 - **Projection Calculator**: Compare conservative/moderate/aggressive growth scenarios
-- **Life Timeline**: Compose a sequence of life events (home purchase, child, college funding, job change, inheritance, retirement) on top of a baseline projection and see the combined effect on net worth over time, nominal or inflation-adjusted, with an optional AI narration of the trajectory
-- **AI Goal Planner**: Describe your goal in plain English, get a personalized plan
+- **Life Timeline**: Compose a sequence of life events (home purchase, child, college funding, job change, inheritance, retirement) on top of a baseline projection and see the combined effect on net worth over time, nominal or inflation-adjusted, with an optional AI narration of the trajectory. Your changes are saved as your Goals plan, which every agent sees and which "what if" questions are projected on.
+- **AI Goal Planner**: Describe your goal in plain English, get a personalized plan. The goal is remembered (when memory is on), so later answers can work towards it.
 - **Retirement Calculator**: Check if you're on track for retirement
+
+### Voice calls (optional)
+
+Users on the voice allowlist see **Talk** beside the chat box. The first press shows a short privacy notice; after that each press starts a call. Finnie answers aloud through the same graph as chat, with answers kept short and plain for listening, while the full written answers appear on screen as answer cards.
+
+- **Amounts stay discreet by default.** Finnie speaks percentages and proportions, and writes the exact figures in square brackets in the on-screen answer ("up about three percent today [$156.67]"); speech skips the brackets. Turn on **Speak amounts** for one call on the call bar, or by default in the sidebar's **Voice calls** panel.
+- **Before answers about specific securities** Finnie says once per call that it isn't a recommendation to buy or sell.
+- **Limits:** 20 minutes a call and 30 minutes a day per user, an idle prompt after 90 s and a hang-up after 120 s, set under `voice` in `config.yaml`.
+- **After a call:** a recap card (summary, topics, terms explained, follow-up questions) appears in Chat. The sidebar's **Voice calls** panel lists past calls with their recaps; **Continue in chat** makes a call's conversation the chat thread, and each call can be deleted with its transcript.
+- **Memory from calls** uses stricter thresholds than chat, and skips anything the speech recognizer was unsure of.
+- A call is its own conversation: it doesn't replace or continue the chat thread unless you choose **Continue in chat**.
+
+Voice is off unless `FINNIE_VOICE_ENABLED=1` and the user's email is in `FINNIE_VOICE_ALLOWED_EMAILS` (empty lets nobody in, `*` lets every signed-in user). It needs LiveKit, Deepgram and ElevenLabs keys and a running worker; see [Voice worker](#voice-worker) for production and [spike/voice/README.md](spike/voice/README.md) for local testing. The embedded browser in some IDEs blocks the microphone, so test calls in a regular browser.
 
 ## Project Structure
 
 ```
 finnie/
 ├── src/
-│   ├── agents/              # 6 specialized agents + base class
+│   ├── agents/              # 7 specialized agents + base class
 │   │   ├── base_agent.py        # prompt assembly (3 cached/uncached blocks), retry, disclaimer
 │   │   ├── prompts/             # finnie_core.md (shared by all agents) + one .md per agent
 │   │   ├── finance_qa_agent.py
@@ -181,7 +207,8 @@ finnie/
 │   │   ├── market_analysis_agent.py
 │   │   ├── goal_planning_agent.py
 │   │   ├── news_synthesizer_agent.py
-│   │   └── tax_education_agent.py
+│   │   ├── tax_education_agent.py
+│   │   └── briefing_agent.py    # "brief me": holdings, market, headlines, macro
 │   ├── core/                # Config, LLM factory, shared embedding model, LangGraph state, tracing
 │   │   ├── config.py
 │   │   ├── embeddings.py
@@ -193,6 +220,7 @@ finnie/
 │   │   ├── alpha_vantage_client.py
 │   │   ├── fred_client.py
 │   │   ├── news_client.py
+│   │   ├── companies.py         # named companies → symbol, price, news (Yahoo search)
 │   │   └── knowledge_base/  # 12 curated financial articles across 6 categories
 │   ├── rag/                 # Retrieval: pgvector (hybrid) or FAISS, same interface
 │   │   ├── pgvector.py          # kb_chunks schema, hybrid search
@@ -211,7 +239,20 @@ finnie/
 │   │   └── service.py
 │   ├── planning/            # Deterministic multi-event net-worth projection engine
 │   │   ├── life_events.py       # LifeEvent schema + closed catalog (6 event kinds)
-│   │   └── projection_engine.py # Year-by-year timeline projection, pure functions
+│   │   ├── projection_engine.py # Year-by-year timeline projection, pure functions
+│   │   └── scenario.py          # "what if" questions → engine projection on the saved plan
+│   ├── voice/               # Voice calls: LiveKit worker + pure, testable pieces
+│   │   ├── worker.py            # LiveKit agent: Deepgram → graph → ElevenLabs
+│   │   ├── access.py            # join checks: flag, allowlist, room ownership
+│   │   ├── tokens.py            # mint_call_token(): the only way the app starts a call
+│   │   ├── speech.py            # text → speech shaping, discreet amounts
+│   │   ├── turns.py             # one spoken turn: slow/failed turns, streaming
+│   │   ├── limits.py            # call length, idle, daily minutes
+│   │   ├── health.py            # vendor breakers shared across calls
+│   │   ├── memory.py, recap.py  # memories and the recap after a call
+│   │   ├── page_events.py       # events sent to the caller's page
+│   │   ├── usage.py             # voice_call_summary: usage and cost per call
+│   │   └── stt.py, prefetch.py, preload.py, runtime.py
 │   ├── web_app/             # Streamlit UI (4 tabs) + Google OAuth
 │   │   ├── app.py               # sign-in gate + tab navigation
 │   │   ├── serve.py             # container entry point (starts warm-up, then Streamlit)
@@ -220,6 +261,10 @@ finnie/
 │   │   ├── auth_bootstrap.py
 │   │   ├── session.py           # signed-in user's id and saved-data access for pages
 │   │   ├── memory_panel.py      # "What Finnie remembers" sidebar panel
+│   │   ├── voice.py             # Talk button, consent, the call view's server side
+│   │   ├── voice_panel.py       # "Voice calls" sidebar panel
+│   │   ├── voice_call/          # call view component (LiveKit in the browser)
+│   │   ├── call_recap.py        # recap card, "Continue in chat"
 │   │   ├── theme.py
 │   │   └── views/               # never name this pages/ — Streamlit would serve each file ungated
 │   │       ├── chat.py
@@ -243,14 +288,24 @@ finnie/
 │   └── evals/               # evals (offline ones run in CI; live ones on demand)
 ├── scripts/
 │   ├── build_rag_index.py
-│   └── run_phoenix_evals.py # routing accuracy + answer-quality evals
-├── deploy/setup_gcp.sh      # one-time Google Cloud provisioning wizard
-├── docker/                  # Dockerfile + entrypoint.sh (migrate, then serve)
+│   ├── run_phoenix_evals.py # routing accuracy + answer-quality evals
+│   ├── voice_latency.py     # p50/p95 per step of a voice turn
+│   ├── voice_report.py      # calls by day: end reasons, minutes, cost
+│   ├── voice_turn_sweep.py  # turn-taking scenarios across voice settings
+│   └── changelog_add.py     # CHANGELOG.md entry per merged PR (CI)
+├── deploy/
+│   ├── setup_gcp.sh         # one-time Google Cloud provisioning wizard
+│   ├── worker_env.py        # copies the app's config to the voice worker on deploy
+│   └── voice_monitoring.py  # log-based metrics + alert policies for voice
+├── spike/voice/             # local voice testing notes and tools
+├── docker/                  # Dockerfile (app and voice targets) + entrypoint.sh (migrate, then serve)
 ├── docker-compose.yml       # Redis + Postgres (pgvector) + app
 ├── cloudbuild.yaml          # build, push, deploy to Cloud Run
 ├── config.yaml
 ├── requirements.txt         # runtime dependencies (what the image installs)
 ├── requirements-dev.txt     # + local Phoenix UI and evals
+├── requirements-voice.txt   # LiveKit Agents and plugins (voice worker only)
+├── CHANGELOG.md             # every merged PR, added by CI
 └── .env.example
 ```
 
@@ -286,13 +341,17 @@ A separate suite covering RAG retrieval quality, router accuracy, guardrail beha
 pytest tests/evals -v
 ```
 
-Three evals check the newer features and need opting in:
+These evals check the newer features and need opting in:
 
 ```bash
 FINNIE_EVAL_LIVE=1 pytest tests/evals/test_prompt_cache_evals.py -v -s   # proves prompt caching hits (live API)
 FINNIE_EVAL_LIVE=1 pytest tests/evals/test_memory_evals.py -v -s         # extraction + recall across sessions (live API, a few cents)
+FINNIE_EVAL_LIVE=1 pytest tests/evals/test_voice_routing_evals.py -v -s  # spoken-style routing; voice answers: length, plain text, discreet amounts, naturalness judge
+FINNIE_EVAL_LIVE=1 pytest tests/evals/test_user_assumption_evals.py -v -s # no claims about an empty user's age or situation, chat + voice
 FINNIE_TEST_DATABASE_URL=postgresql://user@localhost:5432/finnie_test pytest tests/evals/test_rag_backend_parity.py -s   # pgvector vs FAISS retrieval quality
 ```
+
+Voice has more layers (speech-to-text on synthesised audio, whole simulated calls against a real worker, turn-taking sweeps); the commands are in `CLAUDE.md` under Commands. The offline speech-shaping eval (`tests/evals/test_speech_shaping.py`) runs in CI.
 
 The mocked router evals exercise the legacy `router_node`. The live ones (`FINNIE_EVAL_LIVE=1`) and `run_phoenix_evals.py --routing` route through the merged classifier, as production does.
 
@@ -306,7 +365,7 @@ python scripts/run_phoenix_evals.py --all
 
 ## API Documentation
 
-### `run_workflow(user_message, conversation_history, user_profile, *, user_id, thread_id)`
+### `run_workflow(user_message, conversation_history, user_profile, *, user_id, thread_id, channel, ...)`
 
 Main entry point for the LangGraph workflow.
 
@@ -324,15 +383,18 @@ result = run_workflow(
     },
     user_id=None,     # signed-in user; their saved profile, holdings and memories are loaded
     thread_id=None,   # persistent conversation "<user_id>:<uuid>"; another user's thread is refused
+    channel="chat",   # "voice": short spoken-style answer, no FAQ cache
+    speak_amounts=False,  # voice only: say dollar figures aloud instead of bracketing them for the screen
 )
 
 print(result["final_response"])    # The agent's answer
 print(result["agent_used"])        # Which agent handled the query
 print(result["router_reasoning"])  # Why the classifier chose that agent
 print(result["cache_hit"])         # True if served from the FAQ cache (no LLM call)
+print(result.get("scenario"))      # a "what if" projection (with its chart data), when there is one
 ```
 
-`stream_workflow(...)` takes the same arguments and yields the answer as it is generated (agent tokens only); pass a `sink` dict to receive the full result when it finishes. The chat tab uses it.
+`stream_workflow(...)` takes the same arguments and yields the answer as it is generated (agent tokens only); pass a `sink` dict to receive the full result when it finishes. The chat tab and the voice worker use it. Voice also passes `interrupted_after` (what the user heard before cutting in) and `callbacks` (token metering for the call's cost).
 
 ### Individual Agents
 
@@ -382,7 +444,8 @@ Categories: `investing_basics`, `portfolio_management`, `market_concepts`, `tax_
 - **Prompt caching** (`llm.prompt_caching`): each agent's system prompt is three blocks, most stable first — a shared core identical for all seven agents, the agent's role, then this request's context. The first two are cached by Anthropic, so a cache hit bills them at roughly a tenth of the normal input price. Never put per-request data (dates, user ids, fetched data) in the first two blocks: nothing breaks, but every call becomes a cache write. `llm_call_success` logs cache reads and writes, and `prompt_cache_inactive` warns if nothing is cached.
 - **Parallel data fetches**: agents that call several providers in one turn (Finance Q&A, Portfolio, Market, News) issue the calls concurrently (`src/utils/parallel.py`); a failing provider yields a warning, not a failed turn. Multi-ticker fetches also run concurrently via `YFinanceClient.get_current_prices`.
 - **Caching**: Market data cached for 5 minutes; macro data for 1 hour; fundamentals for 24 hours. The FRED macro snapshot is fetched only when the classifier says the question needs it.
-- **Rate limits**: Alpha Vantage free tier = 5 calls/minute. Client enforces 12s delays between calls.
+- **Rate limits**: Alpha Vantage free tier = 5 calls/minute. Client enforces 12s delays between calls, so Market Analysis asks it for RSI on at most 3 tickers per question, while prices (one parallel Yahoo call each) cover up to 8. Tickers past a cap are named in the model's context, never dropped silently.
+- **Voice latency**: the worker classifies the transcript the moment it is final (and speculatively while the user is still speaking), runs the graph beside the verdict, speaks a short filler when the route is known, and pushes the answer's first sentence to speech at once. `scripts/voice_latency.py` breaks a turn's time to first audio into steps.
 - **Retrieval**: pgvector uses exact search, which is sub-millisecond at this corpus size with perfect recall. Consider an HNSW index past ~10k chunks. The FAISS index is baked into the image for deploys without a database.
 - **Redis**: Speeds up repeated data fetches; the app falls back to an in-memory cache if Redis is unavailable
 
@@ -571,8 +634,8 @@ gcloud run services update finnie-app --region=us-central1 --env-vars-file=env-v
 | RAG Implementation (8%) | Hybrid pgvector search (cosine + full text, rank fusion) or FAISS, 12 KB articles |
 | Real-time Data Integration (7%) | yFinance + AV + FRED + NewsAPI with error handling |
 | Streamlit Application (10%) | 4-tab UI: Chat, Portfolio, Market, Goals |
-| Conversational Flow (8%) | Persistent LangGraph threads per user, plus long-term memory across sessions |
-| Data Visualization (7%) | Plotly charts: pie, bar, line, heatmap |
+| Conversational Flow (8%) | Persistent LangGraph threads per user, shared across devices; long-term memory across sessions; voice calls on the same graph |
+| Data Visualization (7%) | Plotly charts: pie, bar, line; "what if" projection charts in chat and on calls |
 | Financial Domain Knowledge (20%) | Accurate content, proper disclaimers |
 | Code Organization (5%) | Modular: agents/core/data/rag/workflow/web_app |
 | Documentation (5%) | README, inline docstrings, .env.example |

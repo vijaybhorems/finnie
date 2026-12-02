@@ -109,6 +109,30 @@ class TestResearchCompanies:
         assert research_companies([], [], yf) == []
         assert yf.searched == []
 
+    def test_four_companies_are_all_looked_up(self):
+        """'Prices for Google, Amazon, Netflix and Nvidia': a cap of three once dropped Nvidia."""
+        names = ["Google", "Amazon", "Netflix", "Nvidia"]
+        symbols = ["GOOGL", "AMZN", "NFLX", "NVDA"]
+        yf = FakeYF({n: {"quotes": [{**_QUOTE, "symbol": s, "name": n}], "news": []} for n, s in zip(names, symbols)})
+        companies = research_companies(names, symbols, yf)
+
+        assert [c["symbol"] for c in companies] == symbols
+        assert not any(c.get("skipped") for c in companies)
+
+    def test_past_the_cap_a_name_is_listed_as_not_looked_up(self):
+        from src.data.companies import MAX_COMPANIES
+
+        names = [f"Company {i}" for i in range(MAX_COMPANIES + 1)]
+        yf = FakeYF({n: {"quotes": [{**_QUOTE, "symbol": f"C{i}"}], "news": []} for i, n in enumerate(names)})
+        companies = research_companies(names, [], yf, with_prices=False)
+
+        assert len(companies) == MAX_COMPANIES + 1
+        last = companies[-1]
+        assert last["skipped"] and last["query"] == names[-1] and last["symbol"] is None
+        text = format_companies(companies)
+        assert f'"{names[-1]}": not looked up this time' in text
+        assert "no listed security found" not in text
+
     def test_format_shows_price_and_dated_news(self):
         yf = FakeYF({"Example Robotics": {"quotes": [_QUOTE], "news": [_NEWS]}})
         text = format_companies(research_companies(["Example Robotics"], [], yf))

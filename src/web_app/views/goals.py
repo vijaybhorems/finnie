@@ -12,6 +12,7 @@ from src.planning.projection_engine import ProjectionInputs, project_timeline, s
 from src.web_app.markdown import render_safe
 from src.web_app.theme import page_header
 from src.workflow.graph import run_workflow
+from src.memory.service import schedule_remember_turn
 from src.web_app.session import current_user_data, current_user_id, persisted, save_if_changed
 
 
@@ -398,6 +399,11 @@ def _render_ai_goal_planner() -> None:
                 user_id=current_user_id(),
             )
         st.markdown(render_safe(result["final_response"]))
+        # Remember the goal (in the background, if memory is on), so chat, the
+        # portfolio review and briefings can weigh it later. Off-topic text is
+        # refused by the workflow and teaches nothing.
+        if result.get("agent_used") not in ("out_of_scope", "acknowledge", "error"):
+            schedule_remember_turn(current_user_id(), custom_goal)
 
 
 def _render_retirement_calculator() -> None:

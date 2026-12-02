@@ -377,6 +377,19 @@ class UserData:
         items = self._store.search(self._memory_namespace, query=query, limit=k * 2)
         return self._live(items)[:k]
 
+    def goal_memories(self, k: int = 3) -> list[dict[str, Any]]:
+        """The user's newest goal memories (empty if memory is off).
+
+        Recalled on every turn, not only when the question resembles them: a
+        portfolio review should weigh "saving for a house deposit by 2028" even
+        though the question never mentions a house.
+        """
+        if not self.memory_enabled():
+            return []
+        items = self._store.search(self._memory_namespace, filter={"category": "goal"}, limit=k * 4)
+        live = sorted(self._live(items), key=lambda m: m.get("created_at", ""), reverse=True)
+        return live[:k]
+
     def remember(
         self,
         fact: str,

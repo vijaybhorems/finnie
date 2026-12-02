@@ -1,7 +1,8 @@
 """Portfolio analysis page — interactive portfolio input with visualizations."""
 from __future__ import annotations
 
-import json
+import time
+from typing import Optional
 
 import pandas as pd
 import plotly.express as px
@@ -14,18 +15,24 @@ from src.web_app.theme import page_header
 from src.workflow.graph import run_workflow
 from src.persistence.user_data import clean_holdings
 from src.web_app.session import current_user_data, current_user_id, persisted, save_if_changed
+from src.utils.logger import get_logger
+
+logger = get_logger(__name__)
+
+# The AI analysis, kept in session_state so it survives reruns:
+# {"status": "running" | "done" | "failed", "started": epoch, "holdings": [...], "text": str}
+_AI = "portfolio_ai"
+# A run still "running" after this is treated as lost (its script run was stopped).
+_AI_TIMEOUT_S = 180
 
 
 def render_portfolio_page() -> None:
     page_header("📊", "Portfolio", "Enter your holdings for an AI-powered portfolio analysis")
-
-    tab1, tab2 = st.tabs(["📋 Holdings Input", "🤖 AI Analysis"])
-
-    with tab1:
-        _render_holdings_input()
-
-    with tab2:
-        _render_ai_analysis()
+    # One page, not tabs: the analysis used to run inside a second tab the user
+    # wasn't looking at, so "Get AI Analysis" seemed to do nothing and was tapped
+    # again and again (eight paid runs in thirty seconds on a phone).
+    _render_holdings_input()
+    _render_ai_analysis()
 
 
 _EXAMPLE_HOLDINGS = [
@@ -79,9 +86,7 @@ def _render_holdings_input() -> None:
             st.session_state.portfolio_metrics = YFinanceClient().get_portfolio_metrics(holdings)
 
     if col2.button("🤖 Get AI Analysis", type="secondary", use_container_width=True):
-        _save_holdings_now(user_data, edited)
-        st.session_state.portfolio_ai_requested = True
-        st.rerun()
+        st.session_state.portfolio_ai_requested = _save_holdings_now(user_data, edited)
 
     # Render fetched metrics once per run (persists across reruns).
     if "portfolio_metrics" in st.session_state:
@@ -177,27 +182,59 @@ def _render_portfolio_charts(metrics: dict) -> None:
 
 def _render_ai_analysis() -> None:
     st.subheader("AI Portfolio Analysis")
+    requested: Optional[list[dict]] = st.session_state.pop("portfolio_ai_requested", None)
+    if requested:
+        _run_ai_analysis(requested)
 
-    if not st.session_state.get("portfolio_holdings"):
-        st.info("Enter your holdings in the 'Holdings Input' tab first, then click 'Get AI Analysis'.")
+    analysis = st.session_state.get(_AI)
+    if analysis and analysis["status"] == "running" and time.time() - analysis["started"] > _AI_TIMEOUT_S:
+        analysis = st.session_state[_AI] = {**analysis, "status": "failed"}
+
+    if not analysis:
+        st.caption("Press **Get AI Analysis** above for Finnie's read on your holdings.")
+    elif analysis["status"] == "running":
+        _wait_for_analysis()
+    elif analysis["status"] == "failed":
+        st.warning("The analysis didn't finish. Please try again.")
+    else:
+        if analysis["holdings"] != st.session_state.get("portfolio_holdings"):
+            st.caption("Your holdings have changed since this analysis. Press **Get AI Analysis** to update it.")
+        st.markdown(render_safe(analysis["text"]))
+        st.caption("Analysis by: Portfolio Analysis Agent")
+
+
+def _run_ai_analysis(holdings: list[dict]) -> None:
+    """Run one analysis, unless one is already running for this browser session.
+
+    Streamlit starts a new script run on each tap while the last one is still
+    working, so without this guard every tap paid for another analysis.
+    """
+    current = st.session_state.get(_AI)
+    if current and current["status"] == "running" and time.time() - current["started"] < _AI_TIMEOUT_S:
         return
-
-    if st.session_state.get("portfolio_ai_requested") or st.button("🤖 Analyze Portfolio", type="primary"):
-        st.session_state.portfolio_ai_requested = False
-        holdings = st.session_state.portfolio_holdings
-        holdings_text = "\n".join(
-            f"{h['ticker']}: {h['shares']} shares @ ${h['avg_cost']}"
-            for h in holdings
-        )
-        prompt = f"Please analyze my investment portfolio:\n{holdings_text}"
-
-        with st.spinner("AI is analyzing your portfolio..."):
+    st.session_state[_AI] = {"status": "running", "started": time.time(), "holdings": holdings}
+    holdings_text = "\n".join(f"{h['ticker']}: {h['shares']} shares @ ${h['avg_cost']}" for h in holdings)
+    prompt = f"Please analyze my investment portfolio:\n{holdings_text}"
+    with st.spinner("Finnie is analysing your portfolio…"):
+        try:
             result = run_workflow(
                 user_message=prompt,
                 user_profile=st.session_state.get("user_profile"),
                 user_id=current_user_id(),
             )
+            # Stored before any further st call: if a newer run took over this
+            # session, this one stops at its next st call, and the newer run's
+            # poller shows what was saved here.
+            st.session_state[_AI] = {"status": "done", "holdings": holdings, "text": result["final_response"]}
+        except Exception as exc:  # noqa: BLE001
+            logger.error("portfolio_analysis_failed", error=str(exc), error_type=type(exc).__name__)
+            st.session_state[_AI] = {"status": "failed", "holdings": holdings}
 
-        st.markdown(render_safe(result["final_response"]))
-        label = result.get("agent_used", "")
-        st.caption(f"Analysis by: Portfolio Analysis Agent")
+
+@st.fragment(run_every=2)
+def _wait_for_analysis() -> None:
+    """A run started by an earlier tap is still working: show it when it lands."""
+    analysis = st.session_state.get(_AI) or {}
+    if analysis.get("status") != "running" or time.time() - analysis.get("started", 0) > _AI_TIMEOUT_S:
+        st.rerun()  # the whole page: the result is drawn outside this fragment
+    st.info("Finnie is still analysing your portfolio…", icon=":material/hourglass_top:")

@@ -57,14 +57,32 @@ _AMOUNTS = [
         re.IGNORECASE,
     ),
 ]
+# Discreet answers write each figure in square brackets after the words it
+# belongs to ("up about three percent today [$156.67]"): the screen shows it,
+# speech drops it. Before this the model left figures out of the written answer
+# too, so "it's on your screen" pointed at a screen without the number.
+# Not a markdown link: "[text](url)" is left alone.
+_SCREEN_ONLY = re.compile(r"\s?\[[^\[\]\n]{1,400}\](?!\()")
+# Speech arrives in sentence-sized pieces, and "[last price: $156.67]" splits at
+# the colon: the piece ending in an open bracket, and the one starting inside it.
+_SCREEN_ONLY_OPEN = re.compile(r"\s?\[[^\[\]\n]*$")
+_SCREEN_ONLY_CLOSE = re.compile(r"^[^\[\]\n]*\](?!\()")
 # "the amount on your screen to the amount on your screen" -> said once
 _RANGE = re.compile(rf"{AMOUNT_ON_SCREEN}(?:\s*(?:to|and|or|-|–)\s*{AMOUNT_ON_SCREEN})+")
 # "about the amount on your screen" -> no rounding words before a hidden figure
 _HEDGE = re.compile(rf"\b(?:about|roughly|approximately)\s+(?={AMOUNT_ON_SCREEN})", re.IGNORECASE)
 
 
+def drop_screen_only(text: str) -> str:
+    """Remove the bracketed figures a discreet answer writes for the screen."""
+    text = _SCREEN_ONLY.sub("", text)
+    return _SCREEN_ONLY_CLOSE.sub("", _SCREEN_ONLY_OPEN.sub("", text))
+
+
 def mask_amounts(text: str) -> str:
-    """Replace dollar figures with AMOUNT_ON_SCREEN, for discreet speech."""
+    """For discreet speech: drop bracketed screen-only figures, then replace any
+    other dollar figure with AMOUNT_ON_SCREEN."""
+    text = drop_screen_only(text)
     for pattern in _AMOUNTS:
         text = pattern.sub(AMOUNT_ON_SCREEN, text)
     return _HEDGE.sub("", _RANGE.sub(AMOUNT_ON_SCREEN, text))

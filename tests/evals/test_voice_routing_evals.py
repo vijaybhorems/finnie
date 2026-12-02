@@ -29,7 +29,7 @@ from dotenv import dotenv_values
 from pydantic import BaseModel, Field
 
 from src.core.state import AgentType
-from src.voice.speech import AMOUNT_ON_SCREEN
+from src.voice.speech import AMOUNT_ON_SCREEN, drop_screen_only
 from tests.evals.test_router_evals import FOLLOW_UP_CASES, ROUTING_CASES, _make_state, route_like_production
 
 LIVE_MODE = os.environ.get("FINNIE_EVAL_LIVE", "0") == "1"
@@ -260,7 +260,7 @@ class TestVoiceAnswers:
         result = run_workflow(query, user_profile=profile, channel="voice")
         assert result["agent_used"] == expected.value
         body = result["final_response"].replace(_DISCLAIMER, "").strip()
-        words = len(body.split())
+        words = len(drop_screen_only(body).split())
         spoken = _spoken(result["final_response"])
         verdict = _judge(query, spoken)
         self.results.append({"agent": expected.value, "words": words, "score": verdict.score})
@@ -268,7 +268,8 @@ class TestVoiceAnswers:
 
         assert words <= MAX_WORDS, body
         assert not _MARKDOWN.search(body), body
-        assert not _AMOUNT.search(body), f"dollar amount in a discreet answer: {body}"
+        # Figures belong in brackets, for the screen; none may be left for speech.
+        assert not _AMOUNT.search(drop_screen_only(body)), f"unbracketed dollar amount in a discreet answer: {body}"
         # The backstop should have had nothing to replace; when it does, the
         # sentence sounds broken ("for every the amount on your screen").
         assert AMOUNT_ON_SCREEN not in spoken, spoken
@@ -323,8 +324,13 @@ class TestWhatIfAnswers:
         body = result["final_response"].replace(_DISCLAIMER, "").strip()
         spoken = _spoken(result["final_response"])
         print(f"\n[voice: {query}] {result['scenario']['difference_pct']}%\n  {spoken}")
-        assert len(body.split()) <= MAX_WORDS, body
-        assert not _AMOUNT.search(body), f"dollar amount in a discreet answer: {body}"
+        spoken_part = drop_screen_only(body)
+        assert len(spoken_part.split()) <= MAX_WORDS, body
+        assert not _AMOUNT.search(spoken_part), f"unbracketed dollar amount in a discreet answer: {body}"
         # An assumed amount said in words ("fifteen thousand a year") is still an amount.
-        assert not _SPOKEN_AMOUNT.search(body), f"amount in words in a discreet answer: {body}"
+        assert not _SPOKEN_AMOUNT.search(spoken_part), f"amount in words in a discreet answer: {body}"
         assert AMOUNT_ON_SCREEN not in spoken, spoken
+        # ...and the engine's figures are on the screen, in brackets.
+        scenario = result["scenario"]
+        quoted = [_money(scenario[side]["ending_net_worth"]) for side in ("baseline", "scenario")]
+        assert any(figure in body for figure in quoted), body

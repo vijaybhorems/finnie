@@ -46,7 +46,10 @@ def hydrate_node(
 
     # Memories are optional context: a failed recall must not drop the profile.
     try:
-        profile.memories = user_data.relevant_memories(_extract_query(state))
+        memories = user_data.relevant_memories(_extract_query(state))
+        recalled = {m["id"] for m in memories}
+        # Goals always come along, so every agent can tie its answer to them.
+        profile.memories = memories + [m for m in user_data.goal_memories() if m["id"] not in recalled]
     except Exception as exc:  # noqa: BLE001
         logger.error("memory_recall_failed", error=str(exc), error_type=type(exc).__name__)
 

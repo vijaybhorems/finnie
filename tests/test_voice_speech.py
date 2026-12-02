@@ -126,3 +126,40 @@ def test_disclaimer_split_across_tokens_is_not_spoken():
     out = [buffer.push(answer[i:i + 5]) for i in range(0, len(answer), 5)] + [buffer.flush()]
     spoken = " ".join(o for o in out if o.strip())
     assert spoken.strip() == "Apple is up today."
+
+
+class TestScreenOnlyFigures:
+    """Discreet answers keep figures on screen in brackets; speech drops them."""
+
+    def test_bracketed_figures_are_dropped_not_masked(self):
+        text = "Nvidia is up about three percent today [$156.67], and Netflix dipped [$61.02]."
+        assert mask_amounts(text) == "Nvidia is up about three percent today, and Netflix dipped."
+
+    def test_a_markdown_link_is_not_a_screen_figure(self):
+        from src.voice.speech import drop_screen_only
+
+        assert drop_screen_only("See [the guide](https://example.com).") == "See [the guide](https://example.com)."
+
+    def test_a_figure_outside_brackets_is_still_masked(self):
+        assert mask_amounts("Save $2,000 a month [your plan].") == f"Save {AMOUNT_ON_SCREEN} a month."
+
+    def test_streamed_answer_split_inside_a_bracket(self):
+        """The sentence splitter cuts "[last price: $156.67]" at the colon."""
+        import asyncio
+
+        from src.voice.turns import END, TurnOutcome, spoken_answer
+
+        answer = "Nvidia rose about three percent [last price: $156.67]. Netflix slipped a little [$61.02]."
+
+        async def run() -> str:
+            queue: asyncio.Queue = asyncio.Queue()
+            for i in range(0, len(answer), 5):
+                queue.put_nowait(answer[i:i + 5])
+            queue.put_nowait(END)
+            said = [s async for s in spoken_answer(queue.get, TurnOutcome(), notice_s=5, abandon_s=10, discreet=True)]
+            return " ".join(" ".join(said).split())
+
+        spoken = asyncio.run(run())
+        assert "$" not in spoken and "[" not in spoken and "]" not in spoken
+        assert AMOUNT_ON_SCREEN not in spoken
+        assert spoken.startswith("Nvidia rose about three percent") and "Netflix slipped a little" in spoken

@@ -320,6 +320,51 @@ class TestRecall:
         assert "Saved memories" in context and "- Is 34 years old. (noted 2026-09-01)" in context
         assert "Saved memories" not in agent._get_user_context_str(FinnieState())
 
+    def test_goals_come_along_even_when_the_question_is_about_something_else(self, agent, monkeypatch):
+        """A portfolio review weighs the user's goal although the question never names it."""
+        from src.core.config import get_settings
+
+        monkeypatch.setattr(get_settings().memory, "top_k", 1)
+        user_id = _new_user()
+        user = _user(user_id)
+        for i in range(6):
+            user.remember(f"Prefers fund family number {i} for bond funds.", "preference", 0.9)
+        user.remember("Saving for a house deposit, target 2028.", "goal", 0.9)
+
+        _chat(user_id, "Please analyze my investment portfolio")
+
+        facts = [m["fact"] for m in agent.seen[-1].user_profile.memories]
+        assert facts.count("Saving for a house deposit, target 2028.") == 1
+        assert len(facts) <= 2  # the one relevant memory, plus the goal unless that was it
+
+    def test_goal_memories_follow_the_users_switch(self, backend):
+        user = _user(_new_user())
+        user.remember("Saving for a house deposit, target 2028.", "goal", 0.9)
+        user.remember("Is 34 years old.", "situation", 0.9)
+        assert [m["fact"] for m in user.goal_memories()] == ["Saving for a house deposit, target 2028."]
+        user.set_memory_enabled(False)
+        assert user.goal_memories() == []
+
+    def test_saved_goals_plan_reaches_every_agent(self, backend):
+        """Not only goal planning: a portfolio review should weigh the plan too."""
+        from unittest.mock import patch
+
+        from src.agents.base_agent import saved_plan_summary
+        from src.core.state import UserProfile
+
+        plan = {"type": "life_timeline", "start_age": 38, "horizon": 27, "current_savings": 120_000,
+                "monthly_contribution": 1_500, "risk_tolerance": "moderate",
+                "events": [{"kind": "home_purchase", "label": "Buy a home", "year_offset": 4}]}
+        with patch("src.agents.portfolio_agent.YFinanceClient"), patch("src.agents.base_agent.get_llm"):
+            from src.agents.portfolio_agent import PortfolioAgent
+            agent = PortfolioAgent()
+
+        context = agent._get_user_context_str(FinnieState(user_profile=UserProfile(goals=[plan])))
+        assert ("Saved Goals plan (set by the user on the Goals tab): age 38 now, a 27-year horizon, "
+                "$120,000 saved, $1,500 a month, moderate risk. Planned life events: Buy a home in 4 years.") in context
+        assert saved_plan_summary(UserProfile()) == ""
+        assert "Saved Goals plan" not in agent._get_user_context_str(FinnieState())
+
     def test_deleted_memory_is_no_longer_recalled(self, agent):
         user_id = _new_user()
         memory_id = _user(user_id).remember("Saving for a house deposit, target 2028.", "goal", 0.9)

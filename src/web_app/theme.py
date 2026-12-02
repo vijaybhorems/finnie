@@ -96,6 +96,10 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   border-color: #0E7C66; box-shadow: 0 6px 18px rgba(14,124,102,.12); transform: translateY(-1px);
 }
 .st-key-fn-prompts button p { font-size: .9rem; line-height: 1.35; }
+/* Streamlit keeps button labels on one line and cuts them with "…", which left most
+   suggestions unreadable on desktop ("How does compound i…"). Let them wrap. */
+.st-key-fn-prompts button [data-testid="stMarkdownContainer"],
+.st-key-fn-prompts button p { white-space: normal; overflow: visible; text-overflow: clip; text-align: left; }
 /* Talk, beside the chat input: sized before the web font loads, so give the label room. */
 .st-key-voice_talk button { min-width: 5.5rem; }
 .st-key-voice_talk button [data-testid="stMarkdownContainer"] { overflow: visible; }
@@ -164,6 +168,10 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   .fn-head-title { font-size: 1.35rem; }
   .fn-head-sub { font-size: .88rem; }
   .st-key-fn-prompts button { min-height: 3.2rem; }
+  /* Columns stack on a phone, so eight suggestions fill the screen: keep the first row. */
+  .st-key-fn-prompts [data-testid="stColumn"]:has(:is(.st-key-qp_4, .st-key-qp_5, .st-key-qp_6, .st-key-qp_7)) {
+    display: none;
+  }
   [data-testid="stChatMessage"] { padding: .7rem .75rem; gap: .6rem; }
   [data-testid="stMetricValue"] { font-size: 1.25rem; }
   /* 16px inputs stop iOS Safari zooming the page when a field gets focus. */

@@ -27,6 +27,10 @@ class MarketAnalysisAgent(BaseAgent):
 
     # Major indices to always include in snapshot
     INDEX_TICKERS = ["SPY", "QQQ", "IWM", "DIA"]
+    # Prices are one cheap Yahoo call each, run in parallel. RSI comes from Alpha
+    # Vantage, whose free tier allows a few calls a minute, so fewer of those.
+    MAX_PRICED = 8
+    MAX_INDICATORS = 3
 
     def __init__(self) -> None:
         super().__init__()
@@ -57,11 +61,14 @@ class MarketAnalysisAgent(BaseAgent):
         ))
 
         # Each ticker's price and indicators are independent provider calls;
-        # run them concurrently.
-        focus_tickers = mentioned_tickers[:3]  # limit to avoid rate limits
+        # run them concurrently. Tickers past the cap are named in the context,
+        # never dropped silently: the model filled that gap with "not indexed".
+        focus_tickers = mentioned_tickers[: self.MAX_PRICED]
+        not_fetched = mentioned_tickers[self.MAX_PRICED:]
         tasks: dict[str, Any] = {}
-        for ticker in focus_tickers:
-            tasks[f"rsi:{ticker}"] = lambda t=ticker: self._av.get_rsi(t)
+        for i, ticker in enumerate(focus_tickers):
+            if i < self.MAX_INDICATORS:
+                tasks[f"rsi:{ticker}"] = lambda t=ticker: self._av.get_rsi(t)
             tasks[f"price:{ticker}"] = lambda t=ticker: self._yf.get_current_price(t)
 
         fetched = {**first, **gather(tasks)}
@@ -71,14 +78,21 @@ class MarketAnalysisAgent(BaseAgent):
         technical_data = {
             ticker: {
                 "price": fetched.get(f"price:{ticker}"),
-                "rsi": fetched.get(f"rsi:{ticker}"),
+                # Only the tickers RSI was asked for: an empty value reads as "unavailable".
+                **({"rsi": fetched.get(f"rsi:{ticker}")} if i < self.MAX_INDICATORS else {}),
             }
-            for ticker in focus_tickers
+            for i, ticker in enumerate(focus_tickers)
         }
 
         index_json = json.dumps(index_data, indent=2, default=str)
         sector_json = json.dumps(sector_data.get("one_day", {}), indent=2) if sector_data and "error" not in sector_data else "{}"
         tech_json = json.dumps(technical_data, indent=2, default=str) if technical_data else "No specific tickers requested."
+        if not_fetched:
+            tech_json += (
+                f"\n\nNot fetched this time (at most {self.MAX_PRICED} tickers per question): "
+                f"{', '.join(not_fetched)}. Say so and offer to look them up separately; "
+                "don't call them unavailable or unsupported."
+            )
 
         context = f"""
 {self._get_user_context_str(state)}

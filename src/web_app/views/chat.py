@@ -19,6 +19,7 @@ from src.memory.service import schedule_remember_turn
 from src.web_app import voice
 from src.web_app.call_recap import render_recap
 from src.web_app.session import current_user_data, persisted
+from src.utils.logger import get_logger
 from src.workflow.graph import (
     AGENT_NAMES,
     delete_conversation,
@@ -26,6 +27,8 @@ from src.workflow.graph import (
     run_workflow,
     stream_workflow,
 )
+
+logger = get_logger(__name__)
 
 _AGENT_LABELS = {
     "finance_qa": "📚 Finance Q&A",
@@ -157,29 +160,55 @@ def _agent_chip(msg: dict) -> str:
 
 
 def _ensure_conversation() -> None:
-    """Resolve the user's chat thread and redraw it, once per browser session."""
-    user_data = current_user_data()
-    thread_id = st.session_state.get("chat_thread_id")
-    # Re-resolve if the thread belongs to someone else (a sign-out and sign-in
-    # within the same browser session), not just when there is none.
-    if thread_id and user_data.owns_thread(thread_id):
-        return
+    """Resolve the user's chat thread and redraw it whenever it changes.
 
-    thread_id = persisted(
-        user_data.active_thread_id,
-        None,
-        "Couldn't load your saved conversation — this chat won't be saved.",
-    )
+    The active thread is saved, not held per browser session, and it is checked
+    on every run (one store read). Otherwise a "New chat" or "Continue in chat"
+    on one device left the other showing the old conversation and writing on to
+    it, so its next question arrived with none of the context on screen.
+    """
+    user_data = current_user_data()
+    current = st.session_state.get("chat_thread_id")
+    try:
+        thread_id = user_data.active_thread_id()
+    except Exception as exc:  # noqa: BLE001 — keep this page's thread through a database hiccup
+        logger.error("chat_thread_check_failed", error=str(exc), error_type=type(exc).__name__)
+        if current and user_data.owns_thread(current):
+            return
+        thread_id = None
+        st.warning("Couldn't load your saved conversation — this chat won't be saved.")
+
+    # owns_thread too: a sign-out and sign-in within the same browser session.
+    if current and current == thread_id and user_data.owns_thread(current) and "messages" in st.session_state:
+        return
     st.session_state.chat_thread_id = thread_id
-    st.session_state.messages = (
-        persisted(
-            lambda: _display_messages(load_conversation(user_data.user_id, thread_id)),
-            [],
-            "Couldn't load your earlier messages.",
-        )
-        if thread_id
-        else []
+    st.session_state.messages = _saved_messages(user_data.user_id, thread_id) if thread_id else []
+
+
+def _saved_messages(user_id: str, thread_id: str) -> list[dict]:
+    return persisted(
+        lambda: _display_messages(load_conversation(user_id, thread_id)),
+        [],
+        "Couldn't load your earlier messages.",
     )
+
+
+def _catch_up_with_saved_thread() -> None:
+    """Before a turn: redraw from the saved thread if another device added to it.
+
+    The turn's history comes from the checkpoint, so without this the user
+    would be answered with context this page never showed them.
+    """
+    thread_id = st.session_state.get("chat_thread_id")
+    if not thread_id:
+        return
+    try:
+        saved = _display_messages(load_conversation(current_user_data().user_id, thread_id))
+    except Exception as exc:  # noqa: BLE001 — the turn still runs; only the redraw is skipped
+        logger.error("chat_catch_up_failed", error=str(exc), error_type=type(exc).__name__)
+        return
+    if len(saved) != len(st.session_state.messages):
+        st.session_state.messages = saved
 
 
 def _clear_conversation() -> None:
@@ -249,6 +278,7 @@ def _run_turn(user_input: str) -> dict:
 
 
 def _process_message(user_input: str) -> None:
+    _catch_up_with_saved_thread()
     # Add user message to display history
     st.session_state.messages.append({"role": "user", "content": user_input})
 

@@ -4,6 +4,15 @@ A production-ready multi-agent AI system for democratizing financial education. 
 
 Try it out: https://finnie-app-eycr2lj5ga-uc.a.run.app/
 
+## Guides
+
+Two illustrated guides for beginner AI engineers, hosted on GitHub Pages ([all guides](https://vijaybhorems.github.io/finnie/)):
+
+- **[Finnie Code Walkthrough](https://vijaybhorems.github.io/finnie/finnie-code-walkthrough.html)**: a mental map of the whole system, then each component in detail, with files, real code excerpts, gotchas and the tests to run.
+- **[Finnie Field Guide](https://vijaybhorems.github.io/finnie/finnie-field-guide.html)**: how Finnie was built from July to December 2026, decision by decision, with the trade-offs behind each one.
+
+Both have analogies, diagrams and quizzes. Their source is in [`docs/`](docs/).
+
 ## Architecture Overview
 
 ```

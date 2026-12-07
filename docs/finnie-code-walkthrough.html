@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finnie Code Walkthrough</title>
+<meta name="description" content="A mental map of Finnie's architecture, then each component in detail: files, real code excerpts, gotchas and tests.">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Finnie Code Walkthrough">
+<meta property="og:description" content="A mental map of Finnie's architecture, then each component in detail: files, real code excerpts, gotchas and tests.">
+<meta property="og:url" content="https://vijaybhorems.github.io/finnie/finnie-code-walkthrough.html">
+<meta property="og:image" content="https://vijaybhorems.github.io/finnie/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE a patient senior engineer walking a beginner through the codebase, map first
+   IDEA an architect's drawing set: sheet A is the site plan (the whole system), then one detail sheet per component
+   PICTURE a layered site plan of the system, each layer a row of linked rooms, with the outside world on the right
+   COLOUR drafting paper #f6f5ef, blueprint #1d4f86, ink #15212c, signal orange #d9571c; night #0e1620
+   TYPE Overpass 800 for headings, Overpass for text, Overpass Mono for code
+   LAYOUT title, then the site plan full width; detail sheets: explanation left, file list and gotchas right; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#f6f5ef,#0e1620);--bg2:light-dark(#eef0ec,#111c27);--ink:light-dark(#15212c,#e2e9ef);--mute:light-dark(#4d5b67,#9db0bf);--blue:light-dark(#1d4f86,#7fb2e8);--blue2:light-dark(#dbe6f2,#16304a);--org:light-dark(#d9571c,#ff8a4f);--panel:light-dark(#ffffff,#142130);--line:light-dark(#d6d9d0,#27394b);--good:light-dark(#17703f,#62d394);--bad:light-dark(#b3261e,#ff8a80);--codebg:light-dark(#f0f3f7,#0b131c)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.08;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(26px,3.4vw,36px)}
+h3{font-size:19px;letter-spacing:-.01em;margin:26px 0 8px}
+p{margin:0 0 14px}
+ul,ol{margin:0 0 14px;padding-left:22px}
+li{margin-bottom:6px}
+a{color:var(--blue)}
+code{font:14.5px/1.4 "Overpass Mono",ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--blue2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{margin:10px 0 16px;background:var(--codebg);border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:8px;padding:12px 14px;overflow-x:auto;font:13.5px/1.55 "Overpass Mono",ui-monospace,SFMono-Regular,Menlo,monospace;tab-size:4}
+pre code{background:none;padding:0;font:inherit;overflow-wrap:normal}
+pre .c{color:var(--mute)}
+pre .k{color:var(--org);font-weight:600}
+.src{display:block;font:600 13px/1.3 "Overpass Mono",ui-monospace,monospace;color:var(--mute);margin:14px 0 -6px}
+strong{font-weight:800}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--bg2)}
+.hero{background:var(--blue2)}
+.lede{font-size:clamp(17px,1.6vw,19px);max-width:64ch;margin-top:14px}
+.kick{font-weight:800;color:var(--org);font-size:15px;letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);background:var(--bg);border-bottom:1px solid var(--line);scrollbar-width:thin}
+nav.scroll a{flex:none;text-decoration:none;color:var(--ink);font-size:14px;font-weight:600;padding:8px 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel)}
+nav.scroll a.p{background:var(--blue);color:var(--bg);border-color:var(--blue)}
+nav.scroll a:hover{border-color:var(--org)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.sh{display:flex;gap:14px;align-items:flex-start;margin-bottom:20px}
+.tag{flex:none;min-width:48px;height:48px;padding:0 8px;border:3px solid var(--blue);display:grid;place-items:center;font-weight:800;font-size:17px;background:var(--bg);margin-top:2px;border-radius:6px}
+.sh .where{color:var(--org);font-weight:800;font-size:14px;margin:0 0 4px;font-family:"Overpass Mono",ui-monospace,monospace}
+.cols{display:grid;gap:22px 40px}
+@media(min-width:900px){.cols{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
+.side{display:grid;gap:16px;align-content:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;font-size:16px}
+.panel h4{margin:0 0 6px;font-size:16px;font-weight:800}
+.panel p:last-child,.panel ul:last-child{margin-bottom:0}
+.panel ul{padding-left:18px}
+.ana{background:color-mix(in srgb,var(--blue2) 75%,var(--panel));border-color:color-mix(in srgb,var(--blue) 30%,var(--line))}
+.warn{border-left:4px solid var(--org)}
+.files{font-size:15px}
+.files li{margin-bottom:8px}
+.files code{font-size:13.5px}
+figure{margin:26px 0 8px}
+figcaption{font-size:15px;color:var(--mute);margin-top:8px;max-width:75ch}
+svg.dg{display:block;width:100%;height:auto;color:var(--ink)}
+.dgbox{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.dgbox svg.dg{min-width:680px}
+svg.dg text{font-family:Overpass,system-ui,sans-serif;fill:currentColor}
+svg.dg .sub{fill:var(--mute)}
+svg.dg .box{fill:var(--bg);stroke:currentColor;stroke-width:1.5}
+svg.dg .hot{stroke:var(--org);stroke-width:2.5}
+svg.dg .ln{stroke:currentColor;stroke-width:1.5;fill:none}
+svg.dg .dash{stroke-dasharray:5 4}
+svg.dg .lane{stroke:var(--line);stroke-width:1.5;stroke-dasharray:4 4}
+svg.dg .bl{fill:var(--blue)}
+svg.dg .or{fill:var(--org)}
+svg.dg .gr{fill:var(--mute)}
+/* site plan */
+.plan{display:grid;gap:10px;margin-top:26px}
+.layer{display:grid;gap:10px;align-items:stretch;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+@media(min-width:900px){.layer{grid-template-columns:14em minmax(0,1fr) 15em}}
+.lname b{display:block;font-size:17px;line-height:1.2}
+.lname small{display:block;color:var(--mute);font:600 13px/1.4 "Overpass Mono",ui-monospace,monospace;margin-top:3px}
+.lname span{display:inline-block;font-weight:800;color:var(--org);font-size:13px;margin-bottom:2px}
+.rooms{display:flex;flex-wrap:wrap;gap:8px;align-content:center}
+.rooms a{display:block;text-decoration:none;color:var(--ink);background:var(--bg);border:1.5px solid var(--blue);border-radius:8px;padding:7px 11px;font-size:15px;line-height:1.25;font-weight:600}
+.rooms a small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.rooms a:hover,.rooms a:focus-visible{border-color:var(--org);outline:none;box-shadow:0 0 0 2px var(--org)}
+.outside{display:flex;flex-wrap:wrap;gap:6px;align-content:center}
+.outside span{font-size:13px;border:1.5px dashed var(--mute);border-radius:99px;padding:3px 9px;color:var(--mute);font-weight:600}
+.down{text-align:center;color:var(--mute);font-size:14px;font-weight:600;line-height:1}
+.down::before{content:"▼ ";color:var(--org)}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.flow span{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-size:15px;line-height:1.3}
+.flow span.k{border-color:var(--org);border-width:2px}
+.flow b{color:var(--org);font-size:18px}
+.steps{counter-reset:s;list-style:none;padding:0;display:grid;gap:10px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0}
+.steps li::before{content:counter(s);width:32px;height:32px;border-radius:50%;background:var(--blue);color:var(--bg);display:grid;place-items:center;font-weight:800}
+.steps li p{margin:0}
+.steps li .at{font:600 13px/1.4 "Overpass Mono",ui-monospace,monospace;color:var(--org);display:block;margin-bottom:2px;overflow-wrap:anywhere}
+.blocks{display:grid;gap:8px}
+.blk{border-radius:8px;padding:10px 12px;font-size:15px;line-height:1.35;border:1px solid var(--line)}
+.blk small{display:block;font-weight:800;font-size:13px;margin-top:3px}
+.b1{background:color-mix(in srgb,var(--blue) 16%,var(--panel))}
+.b2{background:color-mix(in srgb,var(--blue) 9%,var(--panel))}
+.b3{background:var(--panel);border-style:dashed;border-color:var(--org)}
+.grid2{display:grid;gap:14px}
+@media(min-width:760px){.grid2{grid-template-columns:1fr 1fr}}
+.tscroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:6px 0 14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:800;font-size:14px}
+td code{font-size:13px}
+.quiz{margin-top:30px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px clamp(14px,2.5vw,26px)}
+.quiz>h3{margin:0 0 4px;font-size:22px}
+.quiz .tally{color:var(--mute);font-size:15px;margin-bottom:6px}
+.q{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+.q>p{font-weight:800;margin-bottom:10px}
+.opts{display:grid;gap:8px}
+.opt{font:inherit;font-size:16px;text-align:left;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer;line-height:1.4}
+.opt:hover:not(:disabled){border-color:var(--org)}
+.opt:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+.opt:disabled{cursor:default}
+.opt.right{border-color:var(--good);background:color-mix(in srgb,var(--good) 12%,var(--bg))}
+.opt.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--bg))}
+.opt.right::after{content:"  Correct";font-weight:800;color:var(--good)}
+.opt.wrong::after{content:"  Not quite";font-weight:800;color:var(--bad)}
+.why{display:none;margin:10px 0 0;font-size:16px;padding:10px 14px;border-radius:8px;background:var(--blue2)}
+.q.done .why{display:block}
+.btn{font:inherit;font-weight:800;font-size:15px;color:var(--ink);background:var(--panel);border:1.5px solid var(--line);border-radius:99px;padding:9px 16px;min-height:44px;cursor:pointer}
+.btn:hover{border-color:var(--org)}
+.score{font-size:30px;font-weight:800;line-height:1;color:var(--org)}
+.partbar{background:var(--blue);color:var(--bg)}
+.partbar h2{font-size:clamp(28px,4vw,42px)}
+.partbar p{max-width:70ch;margin-top:10px;opacity:.92}
+.partbar a{color:inherit}
+footer{font-size:15px;color:var(--mute)}
+@media(max-width:600px){body{font-size:16px}table{font-size:13px}th,td{padding:6px 4px}pre{font-size:12.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);font-weight:800}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.md{font-family:system-ui,-apple-system,sans-serif;font-weight:400}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+<div class="wrap">
+<p class="kick">Finnie <span class="md">·</span> architecture and code walkthrough</p>
+<h1>The whole system first, then each part in detail</h1>
+<p class="lede">This is a companion to the Field Guide. That one told the story of how Finnie came to be; this one is a tour of the code as it stands on 7 December 2026. Part 1 gives you a mental map: the layers, the folders, and the path one question takes through them. Part 2 visits each component in turn: what it is for, which files to open, a short piece of the real code, how it connects to its neighbours, and the traps people have already fallen into.</p>
+<p class="lede" style="margin-top:0">Every file and function named here exists in the repo. The code excerpts are copied from the source, trimmed for length. When a trim changes the shape of the code, the excerpt is marked <em>simplified</em>.</p>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a class="p" href="#part1">Part 1 <span class="md">·</span> Map</a>
+<a href="#m1">Analogy</a><a href="#m2">Site plan</a><a href="#m3">Repo map</a><a href="#m4">A chat turn</a><a href="#m5">A voice turn</a><a href="#m6">Recurring patterns</a>
+<a class="p" href="#part2">Part 2 <span class="md">·</span> Components</a>
+<a href="#c1">State &amp; graph</a><a href="#c2">FAQ cache</a><a href="#c3">Hydrate</a><a href="#c4">Classify</a><a href="#c5">Agents</a><a href="#c6">RAG</a><a href="#c7">Data &amp; resilience</a><a href="#c8">Planning</a><a href="#c9">Persistence</a><a href="#c10">Memory</a><a href="#c11">Core plumbing</a><a href="#c12">Web app</a><a href="#c13">Voice</a><a href="#c14">Deploy &amp; CI</a><a href="#c15">Tests</a>
+<a class="p" href="#day1">Day one</a>
+</nav>
+
+<!-- ═════════════════════════ PART 1 ═════════════════════════ -->
+<section class="band partbar" id="part1">
+<div class="wrap">
+<p class="kick" style="color:inherit;opacity:.8">Part 1</p>
+<h2>The mental map</h2>
+<p>Read this part end to end before you open a file. Its goal is that, for any line of code you later land on, you can say which layer it belongs to, who calls it, and what it calls.</p>
+</div>
+</section>
+
+<section class="band" id="m1">
+<div class="wrap">
+<div class="sh"><div class="tag">1.1</div><div><h2>One paragraph, one analogy</h2></div></div>
+<div class="cols">
+<div>
+<p><strong>Finnie in one paragraph.</strong> A signed-in user asks a finance question, either by typing in a Streamlit web app or by talking on a LiveKit voice call. Both front doors hand the question to the same LangGraph <em>workflow</em>. The workflow first checks a shared cache of safe, reusable answers. On a miss it loads that user's saved data, makes one quick model call to decide whether the question is in scope and which of seven specialist <em>agents</em> should answer it, then runs that agent. The agent gathers what it needs in parallel (knowledge-base passages, live market and macro data, the user's holdings and plan, deterministic projections), builds a three-part prompt, calls Claude, appends a disclaimer, and returns the answer. The answer streams back to the screen or into speech, the conversation is saved, and any lasting facts the user mentioned are remembered in the background.</p>
+<p>Keep one picture in mind for the rest of the tour: <strong>a restaurant kitchen</strong>. The table maps every part of the code to a part of the restaurant. You will see these names again in Part 2.</p>
+<div class="tscroll">
+<table class="stack">
+<thead><tr><th>In the restaurant</th><th>In Finnie</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td data-l="Restaurant">Dining room and phone line</td><td data-l="Finnie">The two front doors: web app and voice worker</td><td data-l="Where"><code>src/web_app/</code>, <code>src/voice/</code></td></tr>
+<tr><td data-l="Restaurant">The pass, where order tickets move from station to station</td><td data-l="Finnie">The LangGraph workflow</td><td data-l="Where"><code>src/workflow/graph.py</code></td></tr>
+<tr><td data-l="Restaurant">The heat-lamp shelf of dishes ready to go out</td><td data-l="Finnie">FAQ cache: a hit answers instantly, with no model call</td><td data-l="Where"><code>faq_cache.py</code></td></tr>
+<tr><td data-l="Restaurant">The host pulling up your customer card</td><td data-l="Finnie">Hydrate: loads your profile, holdings, plan and memories</td><td data-l="Where"><code>hydrate.py</code></td></tr>
+<tr><td data-l="Restaurant">The maître d', who turns away non-diners and seats everyone else at the right station</td><td data-l="Finnie">Classify: a scope check and a routing decision in one call</td><td data-l="Where"><code>classify.py</code></td></tr>
+<tr><td data-l="Restaurant">Station chefs</td><td data-l="Finnie">Seven agents</td><td data-l="Where"><code>src/agents/</code></td></tr>
+<tr><td data-l="Restaurant">The house recipe-card format and plating rules</td><td data-l="Finnie"><code>BaseAgent</code>: prompt layout, retries, disclaimer</td><td data-l="Where"><code>base_agent.py</code></td></tr>
+<tr><td data-l="Restaurant">The reference cookbook shelf</td><td data-l="Finnie">RAG over the knowledge base</td><td data-l="Where"><code>src/rag/</code></td></tr>
+<tr><td data-l="Restaurant">Suppliers, the walk-in fridge, and "stop calling that supplier for a minute"</td><td data-l="Finnie">Data clients, cache, circuit breakers</td><td data-l="Where"><code>src/data/</code>, <code>src/utils/</code></td></tr>
+<tr><td data-l="Restaurant">The kitchen scale and calculator: measured, never improvised</td><td data-l="Finnie">Planning engine (pure arithmetic)</td><td data-l="Where"><code>src/planning/</code></td></tr>
+<tr><td data-l="Restaurant">Customer files in the back office; the waiter's notes on your preferences</td><td data-l="Finnie">Persistence; memory</td><td data-l="Where"><code>src/persistence/</code>, <code>src/memory/</code></td></tr>
+<tr><td data-l="Restaurant">Gas, water, electricity</td><td data-l="Finnie">Config, LLM client, embeddings, tracing, logging</td><td data-l="Where"><code>src/core/</code></td></tr>
+<tr><td data-l="Restaurant">The building and the health inspection</td><td data-l="Finnie">Docker, Cloud Run, Cloud Build; CI tests</td><td data-l="Where"><code>docker/</code>, <code>deploy/</code>, <code>.github/</code></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+<aside class="side">
+<div class="panel ana"><h4>Why a kitchen fits</h4><p>A kitchen is a <em>pipeline</em> (ticket in, dish out), with <em>specialists</em> (stations), <em>shared prep</em> (stocks, sauces: the shared prompt prefix), <em>suppliers who sometimes fail</em> (APIs), and <em>rules every plate must follow</em> (disclaimers, no buy/sell calls). Finnie has all five.</p></div>
+<div class="panel"><h4>Words you will meet</h4>
+<ul>
+<li><strong>Node</strong>: one step in the LangGraph graph; a plain Python function that takes the state and returns the fields it changed.</li>
+<li><strong>State</strong>: <code>FinnieState</code>, the one object every node reads and updates.</li>
+<li><strong>Thread</strong>: one saved conversation, id <code>&lt;user_id&gt;:&lt;uuid&gt;</code>.</li>
+<li><strong>Store</strong>: LangGraph's key-value store, where per-user data lives.</li>
+<li><strong>Checkpointer</strong>: saves a thread's state after each step.</li>
+<li><strong>Fail open / fail closed</strong>: on an error, carry on without the feature, or refuse to carry on.</li>
+</ul></div>
+</aside>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="m2">
+<div class="wrap">
+<div class="sh"><div class="tag">1.2</div><div><h2>The site plan: seven layers</h2></div></div>
+<p style="max-width:75ch">Each row is a layer. Code in one layer calls the layer beneath it, rarely the one above. The outside services each layer talks to are on the right. Every room is a link to its detail sheet in Part 2.</p>
+<div class="plan" role="list">
+<div class="layer" role="listitem">
+<div class="lname"><span>Layer 1</span><b>Front doors</b><small>src/web_app <span class="md">·</span> src/voice</small></div>
+<div class="rooms"><a href="#c12">Streamlit web app<small>auth gate, 4 tabs, chat streaming</small></a><a href="#c13">Voice worker<small>LiveKit agent, speech in and out</small></a></div>
+<div class="outside"><span>Google OAuth</span><span>LiveKit</span><span>Deepgram</span><span>ElevenLabs</span></div>
+</div>
+<div class="down">run_workflow() <span class="md">·</span> stream_workflow()</div>
+<div class="layer" role="listitem">
+<div class="lname"><span>Layer 2</span><b>Workflow</b><small>src/workflow <span class="md">·</span> src/core/state.py</small></div>
+<div class="rooms"><a href="#c1">State &amp; graph<small>FinnieState, build_graph</small></a><a href="#c2">FAQ cache<small>read and write nodes</small></a><a href="#c3">Hydrate<small>load the user's data</small></a><a href="#c4">Classify<small>scope and route</small></a></div>
+<div class="outside"><span>Claude (classifier model)</span></div>
+</div>
+<div class="down">one agent node per turn</div>
+<div class="layer" role="listitem">
+<div class="lname"><span>Layer 3</span><b>Agents</b><small>src/agents <span class="md">·</span> prompts/</small></div>
+<div class="rooms"><a href="#c5">BaseAgent + 7 specialists<small>finance_qa, portfolio, market_analysis, goal_planning, news_synthesizer, tax_education, briefing</small></a></div>
+<div class="outside"><span>Claude (answer model)</span></div>
+</div>
+<div class="down">gather() in parallel</div>
+<div class="layer" role="listitem">
+<div class="lname"><span>Layer 4</span><b>Knowledge and data</b><small>src/rag <span class="md">·</span> src/data <span class="md">·</span> src/planning</small></div>
+<div class="rooms"><a href="#c6">RAG<small>FAISS or pgvector hybrid</small></a><a href="#c7">Data clients<small>prices, macro, news, filings</small></a><a href="#c8">Planning engine<small>projections, what-ifs</small></a></div>
+<div class="outside"><span>Yahoo Finance</span><span>FRED</span><span>Alpha Vantage</span><span>NewsAPI / RSS</span><span>SEC EDGAR</span></div>
+</div>
+<div class="down">reads and writes</div>
+<div class="layer" role="listitem">
+<div class="lname"><span>Layer 5</span><b>State that lasts</b><small>src/persistence <span class="md">·</span> src/memory</small></div>
+<div class="rooms"><a href="#c9">Persistence<small>UserData, threads, migrate</small></a><a href="#c10">Memory<small>extract, store, recall</small></a></div>
+<div class="outside"><span>Postgres + pgvector</span></div>
+</div>
+<div class="down">used by everything above</div>
+<div class="layer" role="listitem">
+<div class="lname"><span>Layer 6</span><b>Core plumbing</b><small>src/core <span class="md">·</span> src/utils</small></div>
+<div class="rooms"><a href="#c11">Config, LLM, embeddings<small>settings, get_llm, one model</small></a><a href="#c7">Cache, breakers, gather<small>resilience helpers</small></a><a href="#c11">Logging, redaction, tracing<small>structured JSON, Phoenix</small></a></div>
+<div class="outside"><span>Redis</span><span>Phoenix</span></div>
+</div>
+<div class="down">packaged and shipped by</div>
+<div class="layer" role="listitem">
+<div class="lname"><span>Layer 7</span><b>Ship and check</b><small>docker <span class="md">·</span> deploy <span class="md">·</span> .github <span class="md">·</span> tests</small></div>
+<div class="rooms"><a href="#c14">Docker, Cloud Build, Cloud Run<small>app service + voice worker pool</small></a><a href="#c15">Tests and evals<small>46 test files, 17 eval files</small></a></div>
+<div class="outside"><span>Cloud Run</span><span>Cloud SQL</span><span>Secret Manager</span><span>GitHub Actions</span></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="m3">
+<div class="wrap">
+<div class="sh"><div class="tag">1.3</div><div><h2>The repo map: folder by folder</h2></div></div>
+<p style="max-width:75ch">When you open the repo, this is what each folder holds and which one file to read first to get its gist.</p>
+<div class="tscroll">
+<table class="stack">
+<thead><tr><th>Folder</th><th>What lives there</th><th>Read first</th></tr></thead>
+<tbody>
+<tr><td data-l="Folder"><code>src/core/</code></td><td data-l="Holds">The state model, settings, the shared Claude client, the one embedding model, tracing setup</td><td data-l="First"><code>state.py</code></td></tr>
+<tr><td data-l="Folder"><code>src/workflow/</code></td><td data-l="Holds">The graph and its non-agent nodes: FAQ cache, hydrate, classify, plus the legacy guardrail and router</td><td data-l="First"><code>graph.py</code></td></tr>
+<tr><td data-l="Folder"><code>src/agents/</code></td><td data-l="Holds"><code>BaseAgent</code>, seven agent classes, and <code>prompts/</code> (one Markdown file per agent plus <code>finnie_core.md</code>)</td><td data-l="First"><code>base_agent.py</code></td></tr>
+<tr><td data-l="Folder"><code>src/rag/</code></td><td data-l="Holds">Chunking and indexing, the FAISS and pgvector retrievers, the knowledge-base digest and version hash, sync</td><td data-l="First"><code>retriever.py</code></td></tr>
+<tr><td data-l="Folder"><code>src/data/</code></td><td data-l="Holds">One client per outside data source, company lookup, and the knowledge-base articles themselves (<code>knowledge_base/</code>)</td><td data-l="First"><code>yfinance_client.py</code></td></tr>
+<tr><td data-l="Folder"><code>src/planning/</code></td><td data-l="Holds">Pure projection maths: life events, the year-by-year engine, what-if scenarios</td><td data-l="First"><code>life_events.py</code></td></tr>
+<tr><td data-l="Folder"><code>src/persistence/</code></td><td data-l="Holds">Backend choice (Postgres or memory), identity, <code>UserData</code>, migrations</td><td data-l="First"><code>user_data.py</code></td></tr>
+<tr><td data-l="Folder"><code>src/memory/</code></td><td data-l="Holds">Extracting lasting facts from messages and saving them in the background</td><td data-l="First"><code>service.py</code></td></tr>
+<tr><td data-l="Folder"><code>src/utils/</code></td><td data-l="Holds">Cache, circuit breaker, <code>gather()</code>, semantic FAQ cache storage, logger, redaction</td><td data-l="First"><code>parallel.py</code></td></tr>
+<tr><td data-l="Folder"><code>src/web_app/</code></td><td data-l="Holds">Streamlit entry (<code>app.py</code>), auth, warm-up and serving, the four tab views, voice and memory panels, the call component</td><td data-l="First"><code>app.py</code></td></tr>
+<tr><td data-l="Folder"><code>src/voice/</code></td><td data-l="Holds">The LiveKit worker plus about fifteen small pure modules it relies on (access, limits, speech, turns, recap...)</td><td data-l="First"><code>turns.py</code>, then <code>worker.py</code></td></tr>
+<tr><td data-l="Folder"><code>tests/</code>, <code>tests/evals/</code></td><td data-l="Holds">Unit and integration tests (CI); evals with real models, some on demand only</td><td data-l="First"><code>conftest.py</code></td></tr>
+<tr><td data-l="Folder"><code>docker/</code>, <code>deploy/</code>, <code>cloudbuild.yaml</code></td><td data-l="Holds">Image build (app and voice targets), container entrypoint, the GCP setup wizard, the worker env copier</td><td data-l="First"><code>docker/entrypoint.sh</code></td></tr>
+<tr><td data-l="Folder"><code>scripts/</code>, <code>spike/</code></td><td data-l="Holds">Eval runners, voice latency and cost reports, earlier experiments</td><td data-l="First"><code>scripts/voice_latency.py</code></td></tr>
+<tr><td data-l="Folder"><code>config.yaml</code>, <code>CLAUDE.md</code></td><td data-l="Holds">Every tunable setting; the project's own field notes for engineers (and for Claude)</td><td data-l="First"><code>CLAUDE.md</code></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="m4">
+<div class="wrap">
+<div class="sh"><div class="tag">1.4</div><div><h2>The life of a chat turn</h2></div></div>
+<p style="max-width:75ch">Follow one typed question, "Should I pay off my car loan or invest?", from the keyboard to the answer on screen. Each step names the file and function that does the work.</p>
+<figure>
+<div class="dgbox">
+<svg class="dg" viewBox="0 0 900 520" role="img" aria-label="Sequence diagram of a chat turn across the chat page, graph, FAQ cache, hydrate, classify, agent, data sources and Claude">
+<g font-size="14" font-weight="800" text-anchor="middle">
+<text x="60" y="24">chat.py</text><text x="180" y="24">graph.py</text><text x="300" y="24">faq_cache</text><text x="420" y="24">hydrate</text><text x="540" y="24">classify</text><text x="660" y="24">agent</text><text x="780" y="24">RAG / data</text><text x="860" y="24" class="sub">Claude</text>
+</g>
+<g><line class="lane" x1="60" y1="34" x2="60" y2="505"/><line class="lane" x1="180" y1="34" x2="180" y2="505"/><line class="lane" x1="300" y1="34" x2="300" y2="505"/><line class="lane" x1="420" y1="34" x2="420" y2="505"/><line class="lane" x1="540" y1="34" x2="540" y2="505"/><line class="lane" x1="660" y1="34" x2="660" y2="505"/><line class="lane" x1="780" y1="34" x2="780" y2="505"/><line class="lane" x1="860" y1="34" x2="860" y2="505"/></g>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--org)"/></marker></defs>
+<g font-size="12.5">
+<line class="ln" x1="60" y1="60" x2="176" y2="60" marker-end="url(#ah)"/><text x="118" y="54" text-anchor="middle">stream_workflow()</text>
+<line class="ln" x1="180" y1="92" x2="296" y2="92" marker-end="url(#ah)"/><text x="238" y="86" text-anchor="middle">START</text>
+<line class="ln dash" x1="300" y1="118" x2="184" y2="118" marker-end="url(#ah)"/><text x="242" y="134" text-anchor="middle" class="sub">hit → END (no LLM)</text>
+<line class="ln" x1="300" y1="160" x2="416" y2="160" marker-end="url(#ah)"/><text x="358" y="154" text-anchor="middle">miss</text>
+<rect x="404" y="170" width="32" height="26" rx="4" class="box"/><text x="420" y="188" text-anchor="middle" font-size="11">store</text>
+<line class="ln" x1="420" y1="212" x2="536" y2="212" marker-end="url(#ah)"/><text x="478" y="206" text-anchor="middle">profile + memories</text>
+<line class="ln" x1="540" y1="236" x2="856" y2="236" marker-end="url(#ah)" style="stroke:var(--mute)"/><text x="700" y="230" text-anchor="middle" class="sub">1 structured call → Verdict</text>
+<line class="ln dash" x1="540" y1="262" x2="184" y2="262" marker-end="url(#ah)"/><text x="360" y="278" text-anchor="middle" class="sub">off-topic → refusal → END</text>
+<line class="ln" x1="540" y1="300" x2="656" y2="300" marker-end="url(#ah)"/><text x="598" y="294" text-anchor="middle">route</text>
+<line class="ln" x1="660" y1="330" x2="776" y2="330" marker-end="url(#ah)"/><text x="718" y="324" text-anchor="middle">gather()</text>
+<line class="ln dash" x1="780" y1="352" x2="664" y2="352" marker-end="url(#ah)"/><text x="722" y="368" text-anchor="middle" class="sub">passages, data</text>
+<line class="ln" x1="660" y1="392" x2="856" y2="392" marker-end="url(#ao)" style="stroke:var(--org);stroke-width:2.5"/><text x="760" y="386" text-anchor="middle">3-block prompt, streaming</text>
+<line class="ln" x1="856" y1="420" x2="64" y2="420" marker-end="url(#ao)" style="stroke:var(--org);stroke-width:2.5"/><text x="460" y="414" text-anchor="middle" font-weight="800">tokens, filtered to agent nodes</text>
+<line class="ln" x1="660" y1="452" x2="304" y2="452" marker-end="url(#ah)"/><text x="480" y="446" text-anchor="middle">faq_cache_write (only if safe)</text>
+<line class="ln dash" x1="180" y1="486" x2="64" y2="486" marker-end="url(#ah)"/><text x="122" y="480" text-anchor="middle" class="sub">sink: final state</text>
+</g>
+</svg>
+</div>
+<figcaption>The orange arrows are the part the user feels: tokens flow from Claude straight to the page while the agent node is still running. Dashed arrows are early exits.</figcaption>
+</figure>
+<ol class="steps" style="margin-top:22px">
+<li><div><span class="at">src/web_app/views/chat.py <span class="md">·</span> _process_message → _run_turn</span><p>The page catches up with the saved thread (in case another device moved on), then calls <code>stream_workflow(user_message, user_id, thread_id, sink=...)</code>. The <code>user_id</code> comes from <code>session.current_user_id()</code>, recomputed from the verified Google sign-in every call.</p></div></li>
+<li><div><span class="at">src/workflow/graph.py <span class="md">·</span> stream_workflow</span><p>It refuses a thread that isn't the caller's (<code>_check_thread_owner</code>), builds the turn's input from <code>turn_state_reset()</code> plus the new message, and runs the persistent graph with <code>stream_mode=["messages", "values"]</code>.</p></div></li>
+<li><div><span class="at">src/workflow/faq_cache.py <span class="md">·</span> faq_cache_node</span><p>An exact match, then a semantic match at 0.92 cosine similarity. A hit sets <code>cache_hit</code> and the graph goes straight to END. This one misses, because nobody has asked it in a cacheable way.</p></div></li>
+<li><div><span class="at">src/workflow/hydrate.py <span class="md">·</span> hydrate_node</span><p>Loads the user's profile, holdings, saved Goals plan and relevant memories into <code>state.user_profile</code>. The user id comes from the run config, never from state.</p></div></li>
+<li><div><span class="at">src/workflow/classify.py <span class="md">·</span> classify_node → classify_query</span><p>One structured model call returns a <code>Verdict</code>: on topic, which agent (here <code>goal_planning</code> or <code>finance_qa</code>), whether macro data is needed, named tickers and companies, and whether this is a follow-up.</p></div></li>
+<li><div><span class="at">src/agents/*_agent.py <span class="md">·</span> run(state)</span><p>The agent fetches in parallel with <code>gather()</code>, builds its context string, and calls <code>BaseAgent._invoke_llm</code>. Because the shared client streams, each token becomes a LangGraph "messages" event.</p></div></li>
+<li><div><span class="at">graph.py <span class="md">·</span> stream_workflow (filter)</span><p>Only tokens from <code>AGENT_NODES</code> are passed on (the classifier's tokens never reach the screen). At the end the disclaimer the agent appended is flushed, and the final state goes into <code>sink</code>.</p></div></li>
+<li><div><span class="at">faq_cache.py <span class="md">·</span> faq_cache_write_node</span><p>Stores the answer for reuse only if every safety rule passes. This one used the user's plan and memories, so it is not stored.</p></div></li>
+<li><div><span class="at">chat.py <span class="md">·</span> schedule_remember_turn</span><p>After the answer is on screen, a background thread looks for lasting facts in what the user said ("I have a car loan at 7%") and saves the ones that qualify.</p></div></li>
+</ol>
+</div>
+</section>
+
+<section class="band" id="m5">
+<div class="wrap">
+<div class="sh"><div class="tag">1.5</div><div><h2>The life of a voice turn</h2></div></div>
+<div class="cols">
+<div>
+<p>A voice turn runs the <em>same graph</em>, with <code>channel="voice"</code>. What changes is everything around it: the question arrives as audio, the answer must be spoken, and silence is the enemy. So the worker does several things at once instead of one after another.</p>
+<figure>
+<div class="dgbox">
+<svg class="dg" viewBox="0 0 900 300" role="img" aria-label="Timeline of a voice turn showing overlapping work: transcription, early classification, graph run, filler line, first sentence and the rest of the answer">
+<g font-size="13" font-weight="800">
+<text x="10" y="44">User speaking</text><text x="10" y="84">Deepgram (STT)</text><text x="10" y="124">Classifier</text><text x="10" y="164">Graph thread</text><text x="10" y="204">Speech out (TTS)</text>
+</g>
+<rect x="170" y="30" width="250" height="20" rx="3" class="gr" opacity=".55"/>
+<rect x="180" y="70" width="250" height="20" rx="3" class="bl" opacity=".55"/><text x="190" y="85" font-size="12" fill="var(--bg)" font-weight="800">interim words …</text>
+<rect x="430" y="70" width="18" height="20" rx="3" class="bl"/>
+<rect x="330" y="110" width="80" height="20" rx="3" class="bl" opacity=".35"/><text x="335" y="125" font-size="11.5">early guess</text>
+<rect x="448" y="110" width="70" height="20" rx="3" class="bl"/><text x="453" y="125" font-size="11.5" fill="var(--bg)" font-weight="800">verdict</text>
+<rect x="448" y="150" width="420" height="20" rx="3" class="bl" opacity=".55"/><text x="456" y="165" font-size="11.5" fill="var(--bg)" font-weight="800">hydrate <span class="md">·</span> classify (shared call) <span class="md">·</span> agent <span class="md">·</span> tokens …</text>
+<rect x="520" y="190" width="90" height="20" rx="3" class="or" opacity=".55"/><text x="526" y="205" font-size="11.5" font-weight="800">filler line</text>
+<rect x="620" y="190" width="70" height="20" rx="3" class="or"/><text x="624" y="205" font-size="11.5" fill="var(--bg)" font-weight="800">1st sent.</text>
+<rect x="694" y="190" width="180" height="20" rx="3" class="or" opacity=".75"/><text x="700" y="205" font-size="11.5" fill="var(--bg)" font-weight="800">rest of the answer</text>
+<line class="ln dash" x1="448" y1="20" x2="448" y2="240" style="stroke:var(--org)"/>
+<text x="448" y="258" text-anchor="middle" font-size="12.5" font-weight="800" fill="var(--org)">final transcript</text>
+<text x="10" y="290" font-size="12.5" class="sub">Illustrative shape, not measured timings. The turn log's verdict_s, finnie_first_token_s and finnie_first_sentence_s measure the real ones.</text>
+</svg>
+</div>
+<figcaption>Classification starts while the user is still speaking, and the graph starts the moment the final transcript lands. The filler (for routes that fetch data) and the first sentence are each pushed to speech as soon as they are ready.</figcaption>
+</figure>
+<ol class="steps">
+<li><div><span class="at">src/voice/access.py <span class="md">·</span> check_join</span><p>When a call joins: voice on, identity shaped <code>g-&lt;sub&gt;</code>, room owned by that identity, email on the allowlist. Anything else hears "Voice isn't available right now."</p></div></li>
+<li><div><span class="at">worker.py <span class="md">·</span> FinnieVoiceAgent.on_transcript</span><p>Deepgram's words arrive as they are heard. Interim transcripts are classified early (<code>_classify_early</code>), so the verdict is often already cached when the user stops.</p></div></li>
+<li><div><span class="at">worker.py <span class="md">·</span> llm_node</span><p>LiveKit calls this with the finished user turn. It starts the verdict task and, on a separate thread, <code>stream_workflow(question, channel="voice", speak_amounts=..., interrupted_after=...)</code>. The graph's own classify step reuses the same model call.</p></div></li>
+<li><div><span class="at">src/voice/turns.py <span class="md">·</span> preamble</span><p>When the verdict lands: a filler line for routes that fetch data ("Let me check the latest market numbers.") and, for answers about securities, "This isn't a recommendation to buy or sell." Each is said at most once per call.</p></div></li>
+<li><div><span class="at">turns.py <span class="md">·</span> spoken_answer <span class="md">·</span> speech.py</span><p>Tokens are buffered into whole sentences, Markdown and the written disclaimer are stripped, figures are dropped or spoken per the user's setting, "401(k)" becomes "four-oh-one-k". The first sentence is pushed with a <code>FlushSentinel</code>.</p></div></li>
+<li><div><span class="at">page_events.py <span class="md">·</span> answer_event</span><p>The full written answer (with figures and any chart) goes to the caller's page over LiveKit data, even if the user interrupted the speech.</p></div></li>
+<li><div><span class="at">worker.py <span class="md">·</span> wrap_up (on close)</span><p>When the call ends for any reason: save usage, wait for memory saves, write the recap, log one <code>voice_call_summary</code> line, delete the room, shut the job down.</p></div></li>
+</ol>
+</div>
+<aside class="side">
+<div class="panel ana"><h4>Analogy: the phone order line</h4><p>A good phone clerk starts writing your order before you finish talking, says "one moment, checking stock" while the kitchen starts, and reads the first item back as soon as it is confirmed. The kitchen is the same one the dining room uses.</p></div>
+<div class="panel"><h4>Same graph, different channel</h4>
+<ul>
+<li>The FAQ cache is skipped both ways on voice: a short spoken answer must never reach a chat user.</li>
+<li><code>BaseAgent</code> adds a short-answer instruction and an amounts rule to the per-request prompt block.</li>
+<li>The worker sends <code>channel:voice</code> in the run's metadata, so Phoenix traces can be filtered by channel.</li>
+</ul></div>
+<div class="panel warn"><h4>The thread trap</h4><p>The graph runs synchronously on its own thread. LiveKit keeps the job's room in a context variable, which that thread cannot see. That is why <code>page_sender()</code> is bound on the event loop <em>before</em> the thread starts; otherwise page events are silently lost.</p></div>
+</aside>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="m6">
+<div class="wrap">
+<div class="sh"><div class="tag">1.6</div><div><h2>Six patterns you will see everywhere</h2></div></div>
+<p style="max-width:75ch">Learn these six and most of the code will read as variations on them.</p>
+<div class="grid2">
+<div class="panel"><h4>1. Fail open, or fail closed, on purpose</h4><p>Optional extras <strong>fail open</strong>: a broken cache is a miss, a failed fetch is <code>None</code>, a failed memory recall leaves the profile intact. The safety gate <strong>fails closed</strong>: any classifier error becomes a refusal. Ask of every <code>except</code>: which way should this fail?</p></div>
+<div class="panel"><h4>2. Identity comes from the server, never the page</h4><p><code>user_id</code> is derived from Google's verified claims on every call. <code>UserData</code> is bound to one user. Thread ids carry the owner as a prefix, and every entry point checks it.</p></div>
+<div class="panel"><h4>3. Stable first, per-request last</h4><p>Prompts are built most-stable-first so Anthropic's prefix cache hits. Anything that changes per request (dates, user data, live numbers) goes in the last block. The same idea appears in the FAQ cache's version stamps.</p></div>
+<div class="panel"><h4>4. A pure core, a thin I/O shell</h4><p>The planning engine, <code>access.py</code>, <code>limits.py</code>, <code>speech.py</code>, <code>turns.py</code> and <code>recap.py</code> take inputs and return outputs, with no network calls. They are easy to test. The worker and agents are thin shells that do the I/O around them.</p></div>
+<div class="panel"><h4>5. Every speed-up behind a flag</h4><p><code>fast_path.faq_cache.enabled</code>, <code>merged_classifier</code>, <code>streaming</code>, <code>llm.prompt_caching</code>: each can be switched off on its own, and the original path is still tested. That keeps the change reversible.</p></div>
+<div class="panel"><h4>6. Silent failures get a test</h4><p>The project's worst bugs produced no error: an injected store that was silently not injected, dead news feeds hidden behind a breaker, a lost page event. Each now has a test or a log line that fails loudly.</p></div>
+</div>
+
+<div class="quiz" id="qz1">
+<h3>Check yourself: the map</h3>
+<p class="tally"></p>
+<div class="q"><p>1. Another user asked "What is a Roth IRA?" earlier, and that answer was safe to cache. You ask the same question in chat. Which nodes run?</p><div class="opts">
+<button class="opt" type="button">faq_cache, hydrate, classify, finance_qa</button>
+<button class="opt" type="button" data-ok>faq_cache only: it hits and the graph goes to END</button>
+<button class="opt" type="button">classify, then faq_cache</button>
+</div><p class="why">The FAQ cache is the first node. A hit ends the turn with zero model calls; hydrate doesn't even run, because a cached answer uses no personal data.</p></div>
+<div class="q"><p>2. Where does <code>hydrate_node</code> get the user id from?</p><div class="opts">
+<button class="opt" type="button">From <code>state.user_profile</code>, which the page sends</button>
+<button class="opt" type="button" data-ok>From <code>config["configurable"]["user_id"]</code>, which <code>run_workflow</code>/<code>stream_workflow</code> fill from the signed-in identity</button>
+<button class="opt" type="button">From the thread id's prefix</button>
+</div><p class="why">State carries data the page supplied. The run config is set server-side from the verified identity, so a page can't ask for someone else's data.</p></div>
+<div class="q"><p>3. You want to change how Finnie decides between the <code>portfolio</code> and <code>market_analysis</code> agents. Which file?</p><div class="opts">
+<button class="opt" type="button">src/workflow/graph.py</button>
+<button class="opt" type="button" data-ok>src/workflow/classify.py</button>
+<button class="opt" type="button">src/agents/base_agent.py</button>
+</div><p class="why">The classifier's system prompt and the <code>Routing</code> model describe each agent. graph.py only wires the edges; it doesn't make the choice.</p></div>
+<div class="q"><p>4. On a voice turn, why does the graph thread start before the verdict comes back?</p><div class="opts">
+<button class="opt" type="button">The graph doesn't need a verdict on voice</button>
+<button class="opt" type="button" data-ok>So hydrate overlaps the classifier; the graph's classify step then reuses the same model call</button>
+<button class="opt" type="button">To cancel the classifier if it's slow</button>
+</div><p class="why"><code>classify_query</code> keeps a short per-process cache and shares in-flight calls by key, so the worker's verdict and the graph's classify step cost one model call between them.</p></div>
+</div>
+</div>
+</section>
+
+<!-- ═════════════════════════ PART 2 ═════════════════════════ -->
+<section class="band partbar" id="part2">
+<div class="wrap">
+<p class="kick" style="color:inherit;opacity:.8">Part 2</p>
+<h2>Component by component</h2>
+<p>Each detail sheet follows the same layout: what the component is for, the code that matters, how it connects to its neighbours, and on the right the files to open, the gotchas, and the command that tests it. There are four short quizzes along the way.</p>
+</div>
+</section>
+
+<!-- C1 -->
+<section class="band" id="c1">
+<div class="wrap">
+<div class="sh"><div class="tag">C1</div><div><p class="where">src/core/state.py <span class="md">·</span> src/workflow/graph.py</p><h2>State and graph: the pass</h2></div></div>
+<div class="cols">
+<div>
+<p><strong>Purpose.</strong> <code>FinnieState</code> is a Pydantic model: the one ticket that travels the pass. It holds the conversation (<code>messages</code>), routing fields (<code>next_agent</code>, <code>is_on_topic</code>, <code>needs_macro</code>, <code>follow_up</code>, <code>query_tickers</code>, <code>query_companies</code>), the hydrated <code>user_profile</code>, fetched <code>financial_data</code>, <code>rag_context</code>, per-turn voice fields (<code>channel</code>, <code>speak_amounts</code>, <code>interrupted_after</code>), the what-if <code>scenario</code>, and <code>final_response</code>. A node returns a dict of only the fields it changed, and LangGraph merges it in.</p>
+<p><code>build_graph(persistent)</code> wires the nodes. Note how the two flags reshape the graph:</p>
+<span class="src">src/workflow/graph.py <span class="md">·</span> build_graph (trimmed)</span>
+<pre><code>graph = StateGraph(FinnieState)
+<span class="k">for</span> name, fn <span class="k">in</span> agents: graph.add_node(name, fn)   <span class="c"># simplified: 7 add_node calls</span>
+
+<span class="k">if</span> use_merged:
+    graph.add_node(<span class="k">"classify"</span>, classify_node); entry_node = <span class="k">"classify"</span>
+<span class="k">else</span>:
+    graph.add_node(<span class="k">"guardrail"</span>, guardrail_node)
+    graph.add_node(<span class="k">"router"</span>, router_node); entry_node = <span class="k">"guardrail"</span>
+
+graph.add_node(<span class="k">"hydrate"</span>, hydrate_node)
+graph.add_edge(<span class="k">"hydrate"</span>, entry_node)
+
+<span class="k">if</span> use_cache:
+    graph.add_edge(START, <span class="k">"faq_cache"</span>)
+    graph.add_conditional_edges(<span class="k">"faq_cache"</span>, route_after_faq_cache,
+                                {<span class="k">"hit"</span>: END, <span class="k">"miss"</span>: <span class="k">"hydrate"</span>})
+<span class="k">else</span>:
+    graph.add_edge(START, <span class="k">"hydrate"</span>)
+
+graph.add_conditional_edges(<span class="k">"classify"</span>, route_from_classify,
+    {<span class="k">"rejected"</span>: END, <span class="k">"acknowledged"</span>: END, **{n: n <span class="k">for</span> n <span class="k">in</span> AGENT_NODES}})
+
+<span class="k">for</span> node <span class="k">in</span> AGENT_NODES:
+    graph.add_edge(node, <span class="k">"faq_cache_write"</span> <span class="k">if</span> use_cache <span class="k">else</span> END)
+
+compiled = graph.compile(
+    checkpointer=get_checkpointer() <span class="k">if</span> persistent <span class="k">else</span> None,
+    store=get_store(),
+)</code></pre>
+<p><strong>Two entry points.</strong> <code>run_workflow()</code> returns the final state; <code>stream_workflow()</code> yields text as it is produced and fills a <code>sink</code> dict with the final state at the end. Both take <code>user_id</code>, <code>thread_id</code>, <code>channel</code>, <code>speak_amounts</code>, <code>interrupted_after</code> and LangChain <code>callbacks</code>, and both call <code>_check_thread_owner</code> first.</p>
+<p><strong>Per-turn reset.</strong> On a saved thread, LangGraph carries every state field into the next turn. Finnie doesn't want that: last turn's tickers must not leak into this one. <code>turn_state_reset()</code> builds a dict of every field's default <em>except</em> <code>messages</code>, and each turn's input starts from it. New fields get reset automatically, as long as they have a default.</p>
+<p><strong>History window.</strong> The checkpoint keeps the whole thread, but agents send at most <code>workflow.max_history_messages</code> via <code>trim_history()</code>, and the window always opens on a user message.</p>
+</div>
+<aside class="side">
+<div class="panel files"><h4>Open these</h4><ul>
+<li><code>src/core/state.py</code>: <code>FinnieState</code>, <code>UserProfile</code>, <code>FinancialData</code>, <code>AgentType</code>, <code>turn_state_reset</code>, <code>trim_history</code></li>
+<li><code>src/workflow/graph.py</code>: <code>build_graph</code>, <code>run_workflow</code>, <code>stream_workflow</code>, <code>AGENT_NODES</code>, <code>_AGENTS</code></li>
+</ul></div>
+<div class="panel ana"><h4>Analogy</h4><p>The state is the order ticket; nodes are stations that each add a stamp. <code>turn_state_reset</code> is tearing off a fresh ticket for each course while keeping the table's conversation.</p></div>
+<div class="panel warn"><h4>Gotchas</h4><ul>
+<li><code>build_graph</code> is <code>lru_cache</code>d. Tests clear it for you (autouse fixture); a long-lived script that changes flags must clear it too.</li>
+<li>A new model or enum reachable from <code>FinnieState</code> must be added to <code>CHECKPOINT_TYPES</code> (see C9), or saved threads stop loading.</li>
+<li>The streaming filter forwards message <em>chunks</em> only. The agent's finished <code>AIMessage</code> is emitted too, and forwarding it would print the answer twice.</li>
+</ul></div>
+<div class="panel"><h4>Test it</h4><p><code>pytest tests/test_workflow_fast_path.py tests/test_workflow_router.py --no-cov</code></p></div>
+</aside>
+</div>
+</div>
+</section>
+
+<!-- C2 -->
+<section class="band alt" id="c2">
+<div class="wrap">
+<div class="sh"><div class="tag">C2</div><div><p class="where">src/workflow/faq_cache.py <span class="md">·</span> src/utils/semantic_cache.py</p><h2>FAQ cache: the heat-lamp shelf</h2></div></div>
+<div class="cols">
+<div>
+<p><strong>Purpose.</strong> Many questions are general ("What's an index fund?") and their answers don't depend on who asks. Serving a stored answer costs no model call and arrives almost at once. The hard part isn't storing answers; it is deciding which answers are <em>safe to give to someone else</em>.</p>
+<p><strong>Read side</strong> (<code>faq_cache_node</code>): skipped on voice and for blocklisted queries. It tries an exact match on the normalised query, then cosine similarity over cached question embeddings at <code>similarity_threshold</code> (0.92). Every entry is stamped with <code>get_kb_version()</code> (a hash of the knowledge base) and the tax year, and ignored once either changes.</p>
+<p><strong>Write side</strong>: the rules are the interesting part. Read them as a list of ways an answer could be wrong for the next person:</p>
+<span class="src">src/workflow/faq_cache.py <span class="md">·</span> faq_cache_write_node (trimmed)</span>
+<pre><code><span class="k">if</span> state.next_agent <span class="k">not in</span> _CACHEABLE_AGENTS:   <span class="k">return</span> {}  <span class="c"># finance_qa, tax_education only</span>
+<span class="k">if</span> state.needs_macro <span class="k">is not</span> False:              <span class="k">return</span> {}  <span class="c"># may quote dated macro numbers</span>
+<span class="k">if</span> _used_live_data(state):                       <span class="k">return</span> {}
+<span class="k">if</span> state.query_companies <span class="k">or</span> state.query_tickers: <span class="k">return</span> {}  <span class="c"># about something that changes</span>
+<span class="k">if</span> state.channel != <span class="k">"chat"</span>:                     <span class="k">return</span> {}  <span class="c"># a spoken answer is shaped for voice</span>
+<span class="k">if</span> state.follow_up:                              <span class="k">return</span> {}  <span class="c"># means nothing out of context</span>
+<span class="k">if</span> state.user_profile.memories:                  <span class="k">return</span> {}  <span class="c"># shaped by this user's private facts</span>
+
+get_faq_cache().set(query, response, state.next_agent.value)</code></pre>
+<p><strong>Two storage backends.</strong> <code>get_faq_cache()</code> returns <code>PostgresFAQCache</code> (one <code>faq_cache</code> table shared by every instance, validity checked in SQL, exact matches answered without embedding the question) when <code>DATABASE_URL</code> is set, and <code>SemanticFAQCache</code> on Redis with a per-process vector index otherwise.</p>
+</div>
+<aside class="side">
+<div class="panel files"><h4>Open these</h4><ul>
+<li><code>src/workflow/faq_cache.py</code>: the two nodes, <code>route_after_faq_cache</code></li>
+<li><code>src/utils/semantic_cache.py</code>: <code>SemanticFAQCache</code>, <code>PostgresFAQCache</code>, <code>get_faq_cache</code></li>
+<li><code>src/rag/version.py</code>: <code>get_kb_version</code></li>
+</ul></div>
+<div class="panel ana"><h4>Analogy</h4><p>Only plain dishes go under the heat lamp. Anything made to a customer's order, or with today's market fish, is cooked fresh.</p></div>
+<div class="panel warn"><h4>Gotchas</h4><ul>
+<li>Every cache call fails open: an exception is a miss, never a failed turn.</li>
+<li>When you add a new state field that makes an answer personal or time-sensitive, add a matching rule here.</li>
+</ul></div>
+<div class="panel"><h4>Test it</h4><p><code>pytest tests/test_faq_cache.py --no-cov</code></p></div>
+</aside>
+</div>
+</div>
+</section>
+
+<!-- C3 -->
+<section class="band" id="c3">
+<div class="wrap">
+<div class="sh"><div class="tag">C3</div><div><p class="where">src/workflow/hydrate.py</p><h2>Hydrate: the host pulls your card</h2></div></div>
+<div class="cols">
+<div>
+<p><strong>Purpose.</strong> Load everything the user saved on the other tabs, plus their remembered facts, so every agent can personalise. It runs after a cache miss and before classify. The whole node is 60 lines and worth reading in full; here is its heart:</p>
+<span class="src">src/workflow/hydrate.py <span class="md">·</span> hydrate_node</span>
+<pre><code><span class="k">def</span> hydrate_node(state, config, *,
+    <span class="c"># LangGraph injects the compiled store only for the annotation spellings</span>
+    <span class="c"># "BaseStore" and "Optional[BaseStore]". "BaseStore | None" is silently not</span>
+    <span class="c"># injected, which would make this node a no-op with no error anywhere.</span>
+    store: Optional[BaseStore] = None,
+):
+    user_id = (config.get(<span class="k">"configurable"</span>) <span class="k">or</span> {}).get(<span class="k">"user_id"</span>)
+    <span class="k">if not</span> user_id <span class="k">or</span> store <span class="k">is</span> None:
+        <span class="k">return</span> {}
+    <span class="k">try</span>:
+        user_data = UserData(user_id, store)
+        profile = user_data.to_user_profile()
+    <span class="k">except</span> Exception <span class="k">as</span> exc:   <span class="c"># answer without personal context rather than fail</span>
+        logger.error(<span class="k">"hydrate_failed"</span>, ...); <span class="k">return</span> {}
+
+    <span class="k">try</span>:                         <span class="c"># memories are optional: a failed recall keeps the profile</span>
+        memories = user_data.relevant_memories(_extract_query(state))
+        recalled = {m[<span class="k">"id"</span>] <span class="k">for</span> m <span class="k">in</span> memories}
+        profile.memories = memories + [m <span class="k">for</span> m <span class="k">in</span> user_data.goal_memories()
+                                       <span class="k">if</span> m[<span class="k">"id"</span>] <span class="k">not in</span> recalled]
+    <span class="k">except</span> Exception <span class="k">as</span> exc: ...
+    <span class="k">return</span> {<span class="k">"user_profile"</span>: profile}</code></pre>
+<p><strong>Three ideas in 20 lines:</strong> identity from config (pattern 2), two levels of fail-open (pattern 1), and goals that always come along, so a portfolio review can weigh "saving for a house by 2028" even when the question doesn't mention it.</p>
+<p><strong>Unset means unset.</strong> <code>to_user_profile()</code> leaves profile fields the user never chose as <code>None</code>. An early version filled defaults, and the model told a user it knew nothing about "since you're young...". <code>BaseAgent</code> lists unset fields as "Not set".</p>
+</div>
+<aside class="side">
+<div class="panel files"><h4>Open these</h4><ul>
+<li><code>src/workflow/hydrate.py</code></li>
+<li><code>src/persistence/user_data.py</code>: <code>to_user_profile</code>, <code>relevant_memories</code>, <code>goal_memories</code></li>
+</ul></div>
+<div class="panel warn"><h4>The famous gotcha</h4><p>Write <code>store: BaseStore | None</code> and everything still runs. No error, no warning, just no personal context on any turn. <code>TestHydrate</code> exists to catch exactly this.</p></div>
+<div class="panel"><h4>Log line to look for</h4><p><code>hydrate_loaded holdings=… has_plan=… memories=…</code></p></div>
+<div class="panel"><h4>Test it</h4><p><code>pytest tests/test_persistence.py -k Hydrate --no-cov</code></p></div>
+</aside>
+</div>
+</div>
+</section>
+
+<!-- C4 -->
+<section class="band alt" id="c4">
+<div class="wrap">
+<div class="sh"><div class="tag">C4</div><div><p class="where">src/workflow/classify.py (guardrail.py, router.py: legacy)</p><h2>Classify: the maître d'</h2></div></div>
+<div class="cols">
+<div>
+<p><strong>Purpose.</strong> One structured model call does two jobs that used to be two serial calls: the safety gate ("is this finance at all, and is it safe?") and the router ("which specialist?"). It uses <code>with_structured_output</code>, so the model returns a typed object rather than prose you have to parse.</p>
+<span class="src">src/workflow/classify.py <span class="md">·</span> the output models (fields abridged)</span>
+<pre><code><span class="k">class</span> Routing(BaseModel):
+    on_topic: bool                <span class="c"># finance, greeting, or "what can you do"?</span>
+    agent: _AGENT_NAMES = <span class="k">"finance_qa"</span>
+    needs_macro: bool             <span class="c"># gates the FRED fetch in finance_qa</span>
+    tickers: list[str]            <span class="c"># "Apple" → AAPL</span>
+    companies: list[str]          <span class="c"># names as the user said them</span>
+    follow_up: bool               <span class="c"># "What's the exact amount?"</span>
+
+<span class="k">class</span> Verdict(Routing):
+    <span class="c"># Last, so it is written after the decision and can't change it.</span>
+    reason: str = <span class="k">""</span></code></pre>
+<div class="flow" style="margin:18px 0">
+<span>query</span><b>→</b><span>blocklist?<br><small>refuse, no LLM</small></span><b>→</b><span>"stop" / "wait"?<br><small>acknowledge, no LLM</small></span><b>→</b><span>verdict cache?<br><small>120 s, per process</small></span><b>→</b><span class="k">one model call</span><b>→</b><span>clean tickers (max 5) and companies</span><b>→</b><span>route</span>
+</div>
+<p><strong>Follow-ups.</strong> "What's the exact dollar amount?" means nothing alone. <code>conversation_context()</code> adds the previous question and the start of Finnie's previous answer to the <em>user</em> message (never the system prompt, which is cached). The verdict's <code>follow_up</code> flag later stops the FAQ cache from storing the answer.</p>
+<p><strong>Sharing a call.</strong> <code>classify_query()</code> caches verdicts for 120 s, keyed on the normalised question plus that context, and concurrent callers for the same key wait on one model call. The voice worker classifies early and the graph's classify step then gets the verdict for free. The worker builds the same context string, so the two must stay in step.</p>
+<p><strong>The reason field.</strong> <code>llm.classifier_reason</code> (on by default, off on voice) asks for a one-line <code>reason</code>. It is the last field, so it can't change the decision. Leaving it out saves about 0.35 s on a Haiku verdict.</p>
+</div>
+<aside class="side">
+<div class="panel files"><h4>Open these</h4><ul>
+<li><code>src/workflow/classify.py</code>: <code>Routing</code>, <code>Verdict</code>, <code>_CLASSIFY_SYSTEM</code>, <code>classify_query</code>, <code>classify_node</code>, <code>is_acknowledgement</code></li>
+<li><code>tests/evals/test_router_evals.py</code>: <code>ROUTING_CASES</code>, the examples routing is judged against</li>
+</ul></div>
+<div class="panel ana"><h4>Analogy</h4><p>The maître d' turns away people who aren't here to eat (refusal), seats regulars at their usual station (routing), and when unsure, doesn't let anyone in (fail closed).</p></div>
+<div class="panel warn"><h4>Gotchas</h4><ul>
+<li>Fails <strong>closed</strong>: an exception, a malformed verdict or <code>on_topic=False</code> all become <code>GuardrailConfig.refusal_message</code>. Refusals are appended to <code>messages</code>, so the question isn't left unanswered in history.</li>
+<li>Tickers come from the model's training; <code>companies</code> are looked up live (C7) because the model doesn't know new listings.</li>
+<li>Change the classifier model only after comparing accuracy (<code>spike/voice/compare_classifier.py</code>).</li>
+</ul></div>
+<div class="panel"><h4>Test it</h4><p><code>pytest tests/test_classify.py --no-cov</code> <span class="md">·</span> live: <code>python scripts/run_phoenix_evals.py --routing</code></p></div>
+</aside>
+</div>
+
+<div class="quiz" id="qz2">
+<h3>Check yourself: the workflow core</h3>
+<p class="tally"></p>
+<div class="q"><p>1. You add <code>last_ticker: str = ""</code> to <code>FinnieState</code>. On the next turn of a saved chat, what value does it start with?</p><div class="opts">
+<button class="opt" type="button">Whatever the previous turn set, because LangGraph carries fields over</button>
+<button class="opt" type="button" data-ok><code>""</code>, because <code>turn_state_reset()</code> resets every field but <code>messages</code></button>
+<button class="opt" type="button">It raises until you add it to <code>CHECKPOINT_TYPES</code></button>
+</div><p class="why">The reset is built from the model's defaults, so new fields are reset for free. (A plain <code>str</code> needs no allow-list entry; a new Pydantic model or enum would.)</p></div>
+<div class="q"><p>2. A chat answer meets every other rule, but the user has saved memories that were recalled for this turn. Is it written to the FAQ cache?</p><div class="opts">
+<button class="opt" type="button">Yes, memories don't change the answer</button>
+<button class="opt" type="button" data-ok>No: the cache is shared by every user, and this answer may be shaped by private facts</button>
+<button class="opt" type="button">Yes, but only for this user</button>
+</div><p class="why">The FAQ cache has no per-user partition. Any answer produced with memories is excluded.</p></div>
+<div class="q"><p>3. The classifier's model call times out. What does the user see?</p><div class="opts">
+<button class="opt" type="button">The answer from <code>finance_qa</code>, the default agent</button>
+<button class="opt" type="button" data-ok>The refusal message: the safety gate fails closed</button>
+<button class="opt" type="button">An error page</button>
+</div><p class="why">Skipping the safety check on an error would let unchecked questions through. Contrast with the FAQ cache, which fails open.</p></div>
+<div class="q"><p>4. Someone "tidies" <code>store: Optional[BaseStore] = None</code> to <code>store: BaseStore | None = None</code> in hydrate. What happens?</p><div class="opts">
+<button class="opt" type="button">A type error at startup</button>
+<button class="opt" type="button">Nothing; they mean the same in Python 3.12</button>
+<button class="opt" type="button" data-ok>Every turn silently loses personal context, with no error</button>
+</div><p class="why">LangGraph matches the annotation's spelling to decide what to inject. With the new spelling the store is never passed, so the node returns <code>{}</code>.</p></div>
+</div>
+</div>
+</section>
+
+<!-- C5 -->
+<section class="band" id="c5">
+<div class="wrap">
+<div class="sh"><div class="tag">C5</div><div><p class="where">src/agents/ <span class="md">·</span> src/agents/prompts/</p><h2>BaseAgent and the seven agents: the stations</h2></div></div>
+<div class="cols">
+<div>
+<p><strong>Purpose.</strong> Each agent knows how to answer one kind of question. They share everything else through <code>BaseAgent</code>: how the prompt is laid out, how the model is called and retried, and the disclaimer. An agent's <code>run(state)</code> does three things: fetch, build a context string, call <code>_invoke_llm</code>.</p>
+<div class="tscroll">
+<table>
+<thead><tr><th>Agent</th><th>Answers</th><th>Fetches (in parallel)</th></tr></thead>
+<tbody>
+<tr><td><code>finance_qa</code></td><td>Concepts, definitions, how investing works</td><td>RAG passages, FRED macro (if <code>needs_macro</code>), named companies</td></tr>
+<tr><td><code>portfolio</code></td><td>The user's holdings: performance, diversification, risk</td><td>Live prices for holdings, fundamentals</td></tr>
+<tr><td><code>market_analysis</code></td><td>What markets or a stock are doing today</td><td>Prices for <code>query_tickers</code> and extracted symbols, indices</td></tr>
+<tr><td><code>goal_planning</code></td><td>Retirement, saving targets, "what if we have a kid in 2028?"</td><td>The saved plan; the planning engine for what-ifs (C8)</td></tr>
+<tr><td><code>news_synthesizer</code></td><td>Headlines and what they mean</td><td>News feeds, company news</td></tr>
+<tr><td><code>tax_education</code></td><td>How taxes and accounts work</td><td>RAG passages; tax tables are in its static prompt</td></tr>
+<tr><td><code>briefing</code></td><td>"Brief me": an overall update</td><td>Indices, largest holdings' moves and news, headlines, macro</td></tr>
+</tbody>
+</table>
+</div>
+<p>Here is a whole agent's <code>run</code>, which is the template for the others:</p>
+<span class="src">src/agents/finance_qa_agent.py <span class="md">·</span> run (trimmed)</span>
+<pre><code>want_macro = state.needs_macro <span class="k">is not</span> False
+tasks = {<span class="k">"rag"</span>: <span class="k">lambda</span>: self._retriever.get_context(query, top_k=4)}
+<span class="k">if</span> want_macro:
+    tasks[<span class="k">"macro"</span>] = self._fred.get_macro_snapshot
+<span class="k">if</span> state.query_companies <span class="k">or</span> state.query_tickers:
+    tasks[<span class="k">"companies"</span>] = <span class="k">lambda</span>: research_companies(...)
+fetched = gather(tasks)                    <span class="c"># a failed task is None, never an exception</span>
+
+context = f<span class="k">"""</span>
+<span class="k">{self._get_user_context_str(state)}</span>
+<span class="k">KNOWLEDGE BASE CONTEXT (use this to ground your answer):</span>
+<span class="k">{rag_context or "No specific knowledge base articles found for this query."}</span>
+<span class="k">CURRENT MACROECONOMIC DATA (reference if relevant):</span>
+<span class="k">{macro_str}"""</span>
+
+response_text = self._invoke_llm(state, context)
+response_text = self._add_disclaimer(response_text)
+<span class="k">return</span> {<span class="k">"messages"</span>: [AIMessage(content=response_text, name=self.name)],
+        <span class="k">"final_response"</span>: response_text, ...}</code></pre>
+<h3>The three-block prompt</h3>
+<p>Anthropic's prompt cache matches a <em>prefix</em>: the start of the prompt must be byte-identical to a previous request to hit. So <code>_build_messages</code> orders the system prompt from most stable to least:</p>
+<div class="blocks">
+<div class="blk b1"><b>Block 1 <span class="md">·</span> <code>shared_system_prompt()</code></b>: <code>finnie_core.md</code> plus a digest of the knowledge base. Identical for all seven agents, so one cache entry serves them all.<small>cache_control: cached</small></div>
+<div class="blk b2"><b>Block 2 <span class="md">·</span> <code>self.role_prompt</code></b>: the agent's name, description, <code>&lt;agent&gt;.md</code>, and static reference data such as tax tables.<small>cache_control: cached</small></div>
+<div class="blk b3"><b>Block 3 <span class="md">·</span> "# Context for this request"</b>: the profile, retrieved passages, live data; on voice, the short-answer and amounts rules; after an interruption, what the user heard.<small>not cached</small></div>
+</div>
+<span class="src">src/agents/base_agent.py <span class="md">·</span> _build_messages (trimmed)</span>
+<pre><code>blocks = [_text_block(shared_system_prompt(), cache),
+          _text_block(self.role_prompt, cache)]
+<span class="k">if</span> state.channel == <span class="k">"voice"</span>:
+    amounts = _SPOKEN_AMOUNTS <span class="k">if</span> state.speak_amounts <span class="k">else</span> _DISCREET_AMOUNTS
+    context = f<span class="k">"{context.strip()}\n\n{_VOICE_INSTRUCTION}\n{amounts}"</span>
+<span class="k">if</span> context.strip():   <span class="c"># the API rejects empty text blocks</span>
+    blocks.append(_text_block(f<span class="k">"# Context for this request\n\n{context.strip()}"</span>))
+history = trim_history(state.messages, get_settings().workflow.max_history_messages)
+<span class="k">return</span> [SystemMessage(content=blocks), *history]</code></pre>
+</div>
+<aside class="side">
+<div class="panel files"><h4>Open these</h4><ul>
+<li><code>src/agents/base_agent.py</code>: <code>_build_messages</code>, <code>_get_user_context_str</code>, <code>_invoke_llm</code>, <code>_add_disclaimer</code></li>
+<li><code>src/agents/finance_qa_agent.py</code>: the simplest full agent</li>
+<li><code>src/agents/prompts/finnie_core.md</code> and one <code>&lt;agent&gt;.md</code></li>
+<li><code>src/agents/prompts/__init__.py</code>: <code>shared_system_prompt</code></li>
+</ul></div>
+<div class="panel ana"><h4>Analogy</h4><p>Blocks 1 and 2 are the stocks and sauces made once in the morning. Block 3 is the fresh garnish for each plate. If you put today's garnish into the stockpot, you have to remake the stock for every order.</p></div>
+<div class="panel warn"><h4>Gotchas</h4><ul>
+<li><strong>Never put per-request data in blocks 1–2.</strong> Nothing errors; every call just becomes a cache write (1.25×) instead of a read (0.1×). Look for <code>prompt_cache_inactive</code> in the logs.</li>
+<li>Block 1 must stay over 1,024 tokens to be cacheable at all. Shortening <code>finnie_core.md</code> can drop it below.</li>
+<li><code>_invoke_llm</code> retries 3 times with backoff (1 s, 2 s) on <code>httpx</code> connection, timeout and protocol errors only.</li>
+<li>Agents must not recommend buying or selling specific securities, and must add the disclaimer.</li>
+</ul></div>
+<div class="panel"><h4>Test it</h4><p><code>pytest tests/test_agents.py tests/test_prompt_caching.py --no-cov</code> <span class="md">·</span> after changing prompt layout: <code>FINNIE_EVAL_LIVE=1 pytest tests/evals/test_prompt_cache_evals.py -v -s</code></p></div>
+</aside>
+</div>
+</div>
+</section>
+
+<!-- C6 -->
+<section class="band alt" id="c6">
+<div class="wrap">
+<div class="sh"><div class="tag">C6</div><div><p class="where">src/rag/ <span class="md">·</span> src/data/knowledge_base/</p><h2>RAG: the cookbook shelf</h2></div></div>
+<div class="cols">
+<div>
+<p><strong>Purpose.</strong> Ground answers in Finnie's own articles (six categories of <code>.md</code>/<code>.txt</code> files) rather than the model's memory. Two retrievers share one interface, <code>search()</code> and <code>get_context()</code>, and <code>get_retriever()</code> picks one:</p>
+<span class="src">src/rag/retriever.py</span>
+<pre><code><span class="k">def</span> rag_backend_name() -> str:
+    backend = settings.rag.backend
+    <span class="k">if</span> backend == <span class="k">"auto"</span>:
+        <span class="k">return</span> <span class="k">"pgvector"</span> <span class="k">if</span> settings.database_url <span class="k">else</span> <span class="k">"faiss"</span>
+    ...
+
+@lru_cache(maxsize=1)
+<span class="k">def</span> get_retriever():
+    <span class="k">if</span> rag_backend_name() == <span class="k">"pgvector"</span>:
+        <span class="k">return</span> PgVectorRetriever()
+    <span class="k">return</span> RAGRetriever()</code></pre>
+<div class="flow" style="margin:18px 0">
+<span>articles</span><b>→</b><span><code>load_documents()</code></span><b>→</b><span><code>chunk_documents()</code></span><b>→</b><span>embed (shared MiniLM)</span><b>→</b><span class="k">FAISS file <em>or</em> <code>kb_chunks</code> table</span>
+</div>
+<p><strong>FAISS</strong> (<code>indexer.py</code>, <code>retriever.py</code>): a file index in <code>data/faiss_index</code>, baked into the Docker image so a deploy without a database still has retrieval. Pure semantic search.</p>
+<p><strong>pgvector</strong> (<code>pgvector.py</code>): <em>hybrid</em> search. One SQL statement runs two rankers, exact cosine similarity and Postgres full-text search, and Python fuses their rankings with reciprocal rank fusion (RRF):</p>
+<span class="src">src/rag/pgvector.py <span class="md">·</span> _HYBRID_SQL (abridged)</span>
+<pre><code>WITH semantic AS (
+    SELECT chunk_id, row_number() OVER (ORDER BY embedding &lt;=&gt; %(q)s::vector) AS rank, ...
+    FROM kb_chunks WHERE embedding_model = %(model)s ... LIMIT %(n)s
+),
+keyword AS (
+    SELECT chunk_id, row_number() OVER (ORDER BY ts_rank_cd(tsv, query) DESC, chunk_id) AS rank
+    FROM kb_chunks, to_tsquery('english', %(tsq)s) AS query
+    WHERE tsv @@ query ... LIMIT %(n)s
+)
+SELECT ... FROM kb_chunks c
+LEFT JOIN semantic USING (chunk_id) LEFT JOIN keyword USING (chunk_id)
+WHERE semantic.chunk_id IS NOT NULL OR keyword.chunk_id IS NOT NULL</code></pre>
+<p>RRF scores a chunk by <code>Σ 1 / (k + rank)</code> over the rankers that found it (<code>k = rag.rrf_k</code>, 60). A chunk ranked well by both beats one ranked first by only one. In the result, <code>score</code> is that fused score; <code>similarity</code> is the cosine, when the semantic ranker found it.</p>
+<p><strong>Keeping the table current.</strong> <code>sync_knowledge_base()</code> runs at startup and via <code>python -m src.rag.sync</code>. It embeds only new or changed chunks (content hash plus model name), deletes chunks whose files are gone, never touches rows whose <code>origin</code> isn't <code>'repo'</code>, and takes an advisory lock so instances starting together don't race.</p>
+</div>
+<aside class="side">
+<div class="panel files"><h4>Open these</h4><ul>
+<li><code>src/rag/retriever.py</code>: <code>RAGRetriever</code>, <code>get_retriever</code>, <code>format_context</code></li>
+<li><code>src/rag/pgvector.py</code>: <code>PgVectorRetriever</code>, <code>reciprocal_rank_fusion</code>, <code>sync_knowledge_base</code>, <code>ensure_schema</code></li>
+<li><code>src/rag/indexer.py</code>: <code>RAGIndexer</code>, chunking</li>
+<li><code>src/rag/digest.py</code>, <code>version.py</code>: the prompt digest and KB hash</li>
+</ul></div>
+<div class="panel ana"><h4>Analogy</h4><p>Two librarians: one finds books on the same <em>topic</em> (meaning), one finds books containing the exact <em>words</em> (keywords, such as "401(k)"). RRF trusts a book both of them recommend.</p></div>
+<div class="panel warn"><h4>Gotchas</h4><ul>
+<li>Exact search, not an ANN index, on purpose: at this size it is sub-millisecond with perfect recall. Revisit past ~10k rows.</li>
+<li>FAISS needs a rebuild after editing articles (<code>build_index(force=True)</code>); pgvector syncs itself.</li>
+<li><code>ensure_schema()</code> refuses to run if <code>embeddings.dimension</code> no longer matches the column.</li>
+</ul></div>
+<div class="panel"><h4>Test it</h4><p><code>pytest tests/test_rag.py tests/test_rag_pgvector.py --no-cov</code> <span class="md">·</span> quality: <code>tests/evals/test_rag_retrieval.py</code>, <code>test_rag_backend_parity.py</code></p></div>
+</aside>
+</div>
+</div>
+</section>
+
+<!-- C7 -->
+<section class="band" id="c7">
+<div class="wrap">
+<div class="sh"><div class="tag">C7</div><div><p class="where">src/data/ <span class="md">·</span> src/utils/{cache, circuit_breaker, parallel}.py</p><h2>Data clients and resilience: the suppliers</h2></div></div>
+<div class="cols">
+<div>
+<p><strong>Purpose.</strong> Fetch live market prices, macro indicators, news and filings from outside services that can be slow, rate-limited or down, without ever failing a user's turn because of them. Every client follows one recipe, best seen in <code>YFinanceClient.get_current_price</code>:</p>
+<span class="src">src/data/yfinance_client.py <span class="md">·</span> get_current_price (trimmed)</span>
+<pre><code>key = self._cache.cache_key(<span class="k">"yf"</span>, <span class="k">"price"</span>, ticker.upper())
+cached = self._cache.get(key)
+<span class="k">if</span> cached:                                  <span class="c"># 1. fresh copy in the cache?</span>
+    <span class="k">return</span> cached
+
+breaker = get_breaker(_BREAKER_NAME)          <span class="c"># "yfinance"</span>
+<span class="k">if not</span> breaker.allow():                      <span class="c"># 2. supplier known to be down?</span>
+    <span class="k">return</span> self._stale_or(key, {<span class="k">"ticker"</span>: ticker, <span class="k">"error"</span>: <span class="k">"circuit_open"</span>})
+
+<span class="k">try</span>:
+    data = ...  <span class="c"># 3. the real network call</span>
+    breaker.record_success()
+    self._cache.set(key, data, ttl=300)        <span class="c"># 5 minutes for prices</span>
+    <span class="k">return</span> data
+<span class="k">except</span> Exception <span class="k">as</span> exc:
+    breaker.record_failure()
+    <span class="k">return</span> self._stale_or(key, {<span class="k">"ticker"</span>: ticker, <span class="k">"error"</span>: str(exc)})</code></pre>
+<p><strong>The cache</strong> (<code>Cache</code> in <code>cache.py</code>) prefers Redis and falls back to memory. Each <code>set</code> also writes a long-lived <em>stale mirror</em> (<code>finnie:stale:…</code>), so when the supplier fails, the client can serve the last good value instead of nothing. Redis is configured to fail fast: one immediate retry, 1 s timeouts.</p>
+<figure>
+<div class="dgbox">
+<svg class="dg" viewBox="0 0 760 190" role="img" aria-label="Circuit breaker states: closed, open, half open, and the transitions between them">
+<defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<rect x="30" y="60" width="160" height="60" rx="30" class="box" style="stroke:var(--good)"/><text x="110" y="88" text-anchor="middle" font-weight="800">CLOSED</text><text x="110" y="106" text-anchor="middle" font-size="12" class="sub">calls go through</text>
+<rect x="300" y="60" width="160" height="60" rx="30" class="box" style="stroke:var(--bad)"/><text x="380" y="88" text-anchor="middle" font-weight="800">OPEN</text><text x="380" y="106" text-anchor="middle" font-size="12" class="sub">serve stale, no call</text>
+<rect x="570" y="60" width="160" height="60" rx="30" class="box hot"/><text x="650" y="88" text-anchor="middle" font-weight="800">HALF_OPEN</text><text x="650" y="106" text-anchor="middle" font-size="12" class="sub">one probe call</text>
+<path class="ln" d="M190,78 L296,78" marker-end="url(#ah2)"/><text x="243" y="70" text-anchor="middle" font-size="12">N failures</text>
+<path class="ln" d="M460,78 L566,78" marker-end="url(#ah2)"/><text x="513" y="70" text-anchor="middle" font-size="12">timeout passes</text>
+<path class="ln" d="M600,120 C560,165 440,165 410,124" marker-end="url(#ah2)"/><text x="505" y="176" text-anchor="middle" font-size="12">probe fails</text>
+<path class="ln" d="M650,60 C620,8 140,8 110,56" marker-end="url(#ah2)"/><text x="380" y="22" text-anchor="middle" font-size="12">probe succeeds</text>
+</svg>
+</div>
+<figcaption><code>CircuitBreaker</code> in <code>src/utils/circuit_breaker.py</code>: <code>allow()</code>, <code>record_success()</code>, <code>record_failure()</code>. Thresholds come from <code>circuit_breaker</code> in config.yaml. One breaker per provider, per process.</figcaption>
+</figure>
+<p><strong>Parallel fetches.</strong> <code>gather()</code> is twenty lines: it runs a dict of callables in a thread pool and returns a dict of results, with <code>None</code> for any that raised. Total time becomes the slowest fetch rather than the sum of all of them.</p>
+<span class="src">src/utils/parallel.py <span class="md">·</span> gather (core)</span>
+<pre><code>results = {key: None <span class="k">for</span> key <span class="k">in</span> tasks}
+<span class="k">with</span> ThreadPoolExecutor(max_workers=len(tasks)) <span class="k">as</span> pool:
+    futures = {key: pool.submit(fn) <span class="k">for</span> key, fn <span class="k">in</span> tasks.items()}
+    <span class="k">for</span> key, future <span class="k">in</span> futures.items():
+        <span class="k">try</span>:
+            results[key] = future.result(timeout=timeout)
+        <span class="k">except</span> Exception <span class="k">as</span> exc:  <span class="c"># one provider must not fail the turn</span>
+            logger.warning(<span class="k">"parallel_task_failed"</span>, task=key, error=str(exc))
+<span class="k">return</span> results</code></pre>
+<p><strong>Company lookup.</strong> <code>src/data/companies.py</code>'s <code>research_companies()</code> resolves the names the classifier heard through Yahoo Finance search, which knows listings newer than the model, and returns their recent news in the same call.</p>
+</div>
+<aside class="side">
+<div class="panel files"><h4>Open these</h4><ul>
+<li><code>src/data/yfinance_client.py</code>: the template client</li>
+<li><code>src/data/fred_client.py</code>, <code>alpha_vantage_client.py</code>, <code>news_client.py</code>, <code>companies.py</code></li>
+<li><code>src/utils/cache.py</code>, <code>circuit_breaker.py</code>, <code>parallel.py</code></li>
+</ul></div>
+<div class="panel ana"><h4>Analogy</h4><p>Check the walk-in fridge first. If a supplier has failed three deliveries in a row, stop phoning them for a while and use yesterday's stock. After a while, try one order to see if they're back.</p></div>
+<div class="panel warn"><h4>Gotchas</h4><ul>
+<li><code>feedparser.parse(url)</code> alone returns an <em>empty feed</em> for a dead host or a 404, which counted as a success. Feeds now go through <code>news_client.fetch_feed()</code>, which raises on HTTP errors.</li>
+<li>SEC EDGAR needs <code>SEC_USER_AGENT</code> with a contact email, or filings are skipped.</li>
+<li>API keys are whitespace-stripped: a trailing newline in a secret once broke NewsAPI in production.</li>
+<li>Cache times: 5 min market data, 1 h macro, 24 h fundamentals.</li>
+</ul></div>
+<div class="panel"><h4>New provider checklist</h4><p>A client in <code>src/data/</code>, its own breaker name, cache in front, stale fallback, never raise to the agent.</p></div>
+<div class="panel"><h4>Test it</h4><p><code>pytest tests/test_data_clients.py tests/test_parallel.py tests/test_companies.py --no-cov</code></p></div>
+</aside>
+</div>
+</div>
+</section>
+
+<!-- C8 -->
+<section class="band alt" id="c8">
+<div class="wrap">
+<div class="sh"><div class="tag">C8</div><div><p class="where">src/planning/</p><h2>Planning engine: the kitchen scale</h2></div></div>
+<div class="cols">
+<div>
+<p><strong>Purpose.</strong> Language models are poor at multi-year compound arithmetic. Finnie keeps the maths in plain, deterministic Python and lets the model explain the results. This is the clearest "pure core" in the repo: no network calls, no model calls, same input always gives the same output.</p>
+<ul>
+<li><code>life_events.py</code>: a <em>closed catalogue</em> of six event kinds (inheritance, home purchase, child birth, college funding, job change, retirement start), each with validated fields, plus <code>EVENT_DEFAULTS</code>.</li>
+<li><code>projection_engine.py</code>: <code>project_timeline()</code> folds events year by year onto a baseline savings projection. Defaults and caps (<code>default_inflation</code>, <code>max_horizon_years</code>, <code>max_events</code>) live under <code>planning</code> in config.yaml.</li>
+<li><code>scenario.py</code>: the bridge from a question to the engine.</li>
+</ul>
+<div class="flow" style="margin:18px 0">
+<span>"What if we have a kid in 2028?"</span><b>→</b><span><code>looks_like_what_if()</code><br><small>word gate, no LLM</small></span><b>→</b><span><code>extract_scenario()</code><br><small>classifier model → <code>ScenarioRequest</code></small></span><b>→</b><span class="k"><code>run_scenario()</code><br><small>plan with vs without</small></span><b>→</b><span><code>format_scenario()</code><br><small>into block 3</small></span><b>→</b><span>model quotes it</span>
+</div>
+<p>The model's only creative job is to <em>extract</em> what the user said into a typed request. Values the user didn't give come from <code>EVENT_DEFAULTS</code> and are listed as <code>assumed</code>, so the answer can say so. With no saved plan, the Goals tab's example plan is used and flagged <code>example_baseline</code>. <code>goal_planning.md</code> tells the model to quote the figures, never recompute them.</p>
+<p>The result lands in <code>FinnieState.scenario</code>. Its <code>chart</code> is drawn on the page (chat via <code>st.line_chart</code>, voice via the answer event), and is saved on the answer's <code>AIMessage.additional_kwargs</code> so a reloaded chat redraws it.</p>
+</div>
+<aside class="side">
+<div class="panel files"><h4>Open these</h4><ul>
+<li><code>src/planning/life_events.py</code></li>
+<li><code>src/planning/projection_engine.py</code>: <code>project_timeline</code></li>
+<li><code>src/planning/scenario.py</code>: <code>looks_like_what_if</code>, <code>extract_scenario</code>, <code>run_scenario</code>, <code>format_scenario</code></li>
+<li><code>src/agents/goal_planning_agent.py</code>: <code>_project_savings</code></li>
+</ul></div>
+<div class="panel warn"><h4>The invariant</h4><p>With zero events, <code>project_timeline</code> must reproduce <code>_project_savings</code> in the goal-planning agent exactly. Tests hold it; keep it when you touch either side.</p></div>
+<div class="panel"><h4>Adding an event kind</h4><p>Add it to the closed catalogue in <code>life_events.py</code>, fold it into the engine's yearly loop, give it defaults. The Goals tab's event builder reads the same defaults.</p></div>
+<div class="panel"><h4>Test it</h4><p><code>pytest tests/test_life_events.py tests/test_projection_engine.py tests/test_scenario.py --no-cov</code></p></div>
+</aside>
+</div>
+
+<div class="quiz" id="qz3">
+<h3>Check yourself: agents and knowledge</h3>
+<p class="tally"></p>
+<div class="q"><p>1. You want the model to know today's date. Where should it go?</p><div class="opts">
+<button class="opt" type="button">At the top of <code>finnie_core.md</code></button>
+<button class="opt" type="button">In the agent's role prompt</button>
+<button class="opt" type="button" data-ok>In the <code>context</code> string passed to <code>_invoke_llm</code> (block 3)</button>
+</div><p class="why">A date changes daily, so it would break the cached prefix if it were in blocks 1–2. Nothing would error; the bill would just go up.</p></div>
+<div class="q"><p>2. In a pgvector search result, what does <code>score</code> mean?</p><div class="opts">
+<button class="opt" type="button">Cosine similarity between query and chunk</button>
+<button class="opt" type="button" data-ok>The fused RRF score from the semantic and keyword rankings</button>
+<button class="opt" type="button">Postgres's <code>ts_rank_cd</code></button>
+</div><p class="why">Cosine is kept separately in <code>similarity</code>, and only when the semantic ranker found the chunk.</p></div>
+<div class="q"><p>3. Yahoo Finance has failed enough times to open its breaker. A new price request arrives for a ticker fetched an hour ago. What comes back?</p><div class="opts">
+<button class="opt" type="button" data-ok>The stale mirror copy, with no network call</button>
+<button class="opt" type="button">An exception that fails the turn</button>
+<button class="opt" type="button">A fresh network call, because an hour has passed</button>
+</div><p class="why">The fresh entry (5-minute TTL) has expired, but <code>_stale_or</code> finds the long-lived stale copy. With no stale copy it returns an error dict, which the agent treats as "unavailable".</p></div>
+<div class="q"><p>4. In a what-if answer, who computes the savings at age 65?</p><div class="opts">
+<button class="opt" type="button">Claude, from the plan in the prompt</button>
+<button class="opt" type="button" data-ok><code>project_timeline()</code> via <code>run_scenario()</code>; the model only quotes it</button>
+<button class="opt" type="button">The Goals tab's JavaScript</button>
+</div><p class="why">The model extracts the request and explains the result. The arithmetic is deterministic Python.</p></div>
+</div>
+</div>
+</section>
+
+<!-- C9 -->
+<section class="band" id="c9">
+<div class="wrap">
+<div class="sh"><div class="tag">C9</div><div><p class="where">src/persistence/</p><h2>Persistence: the back office</h2></div></div>
+<div class="cols">
+<div>
+<p><strong>Purpose.</strong> Keep each user's profile, holdings, Goals plan, settings, voice-call records and conversation threads, and make it <em>impossible by construction</em> for code to reach another user's data.</p>
+<p><strong>Two LangGraph parts, one pool.</strong> <code>backend.py</code> chooses Postgres when <code>DATABASE_URL</code> is set, memory otherwise (with a <code>persistence_in_memory</code> warning, since nothing survives a restart there):</p>
+<ul>
+<li><code>get_checkpointer()</code>: <code>PostgresSaver</code>, which saves each thread's <code>FinnieState</code> after every step. Used by the chat page and the voice worker.</li>
+<li><code>get_store()</code>: <code>PostgresStore</code>, a namespaced key-value store with a semantic index (used only for memories).</li>
+</ul>
+<p><strong>UserData: one user, no way out.</strong></p>
+<span class="src">src/persistence/user_data.py <span class="md">·</span> UserData (trimmed)</span>
+<pre><code><span class="k">class</span> UserData:
+    <span class="k">def</span> __init__(self, user_id: str, store=None):
+        <span class="k">if not</span> user_id <span class="k">or</span> <span class="k">"."</span> <span class="k">in</span> user_id:
+            <span class="k">raise</span> ValueError(f<span class="k">"invalid user id: {user_id!r}"</span>)
+        self._user_id = user_id
+        self._store = store <span class="k">if</span> store <span class="k">is not</span> None <span class="k">else</span> get_store()
+
+    @property
+    <span class="k">def</span> _namespace(self):
+        <span class="k">return</span> (<span class="k">"users"</span>, self._user_id)    <span class="c"># every read and write goes through this</span>
+
+    <span class="k">def</span> owns_thread(self, thread_id):
+        <span class="k">return</span> bool(thread_id) <span class="k">and</span> thread_id.startswith(f<span class="k">"{self._user_id}:"</span>)
+
+    <span class="k">def</span> new_thread(self):
+        thread_id = f<span class="k">"{self._user_id}:{uuid.uuid4().hex}"</span>
+        self._put(<span class="k">"session"</span>, {<span class="k">"active_thread_id"</span>: thread_id})
+        <span class="k">return</span> thread_id</code></pre>
+<p>No method takes another user id. The only way to get a <code>UserData</code> in the web app is <code>session.current_user_data()</code>, built from <code>identity.user_id_from_claims()</code> (giving <code>g-&lt;Google sub&gt;</code>). Isolation is enforced in the application, because LangGraph owns the tables and queries and Postgres row-level security has no per-request hook there.</p>
+<div class="tscroll">
+<table>
+<thead><tr><th>Store key, under ("users", id)</th><th>Holds</th></tr></thead>
+<tbody>
+<tr><td><code>profile</code></td><td>knowledge level, risk tolerance, horizon (only what the user chose)</td></tr>
+<tr><td><code>holdings</code></td><td>ticker, shares, average cost (sanitised: Postgres <code>jsonb</code> rejects <code>NaN</code>)</td></tr>
+<tr><td><code>plan</code></td><td>the Goals timeline: ages, savings, contribution, events</td></tr>
+<tr><td><code>session</code>, <code>settings</code></td><td>active chat thread; memory switch, voice consent, speak-amounts default</td></tr>
+<tr><td><code>voice_tokens</code>, <code>voice_usage</code></td><td>tokens minted in the last hour; voice seconds today</td></tr>
+<tr><td>("users", id, "voice_calls")</td><td>one record per call, with its recap</td></tr>
+<tr><td>("users", id, "memories")</td><td>one item per fact, semantically indexed (C10)</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Migrations.</strong> <code>python -m src.persistence.migrate</code> sets up the LangGraph tables, the pgvector schema and the KB sync, and the container runs it before serving. It takes its lock with a <em>polling</em> <code>pg_try_advisory_lock</code>. A blocking <code>pg_advisory_lock</code> deadlocked: the store's <code>CREATE INDEX CONCURRENTLY</code> waits for every open transaction, including the one blocked waiting for the lock.</p>
+</div>
+<aside class="side">
+<div class="panel files"><h4>Open these</h4><ul>
+<li><code>src/persistence/user_data.py</code>: read the docstring first, it is the layout</li>
+<li><code>src/persistence/backend.py</code>: <code>get_checkpointer</code>, <code>get_store</code>, <code>CHECKPOINT_TYPES</code></li>
+<li><code>src/persistence/identity.py</code>, <code>migrate.py</code></li>
+<li><code>src/web_app/session.py</code>: <code>current_user_id</code>, <code>persisted</code>, <code>save_if_changed</code></li>
+</ul></div>
+<div class="panel ana"><h4>Analogy</h4><p>Each customer gets a locked filing drawer, and a clerk who carries the key to that one drawer only. No clerk is ever handed "the key to drawer number X".</p></div>
+<div class="panel warn"><h4>Gotchas</h4><ul>
+<li><strong>Checkpoint allow-list:</strong> the serializer revives only LangGraph's safe types plus <code>CHECKPOINT_TYPES</code> (<code>AgentType</code>, <code>UserProfile</code>, <code>FinancialData</code>). A new model or enum in state goes there, or saved threads stop loading.</li>
+<li>Pages save only on a real change (<code>save_if_changed</code>), so example holdings are never saved as a user's own.</li>
+<li>A voice call never changes <code>session.active_thread_id</code>, except when the user clicks "Continue in chat".</li>
+</ul></div>
+<div class="panel"><h4>Test it</h4><p><code>pytest tests/test_persistence.py --no-cov</code> (the cross-user leakage suite) <span class="md">·</span> on real Postgres: set <code>FINNIE_TEST_DATABASE_URL</code> to a <em>disposable</em> database.</p></div>
+</aside>
+</div>
+</div>
+</section>
+
+<!-- C10 -->
+<section class="band alt" id="c10">
+<div class="wrap">
+<div class="sh"><div class="tag">C10</div><div><p class="where">src/memory/ <span class="md">·</span> UserData memory methods</p><h2>Memory: the waiter's notebook</h2></div></div>
+<div class="cols">
+<div>
+<p><strong>Purpose.</strong> Remember durable facts users state ("saving for a house deposit, target 2028") and recall them in later sessions, without ever slowing an answer or storing something sensitive.</p>
+<h3>Write path</h3>
+<div class="flow" style="margin:6px 0 16px">
+<span>answer on screen</span><b>→</b><span><code>schedule_remember_turn()</code><br><small>background thread</small></span><b>→</b><span><code>may_contain_facts()</code><br><small>first-person word? else skip, no LLM</small></span><b>→</b><span><code>extract_facts()</code><br><small>structured: category + confidence</small></span><b>→</b><span>confidence ≥ threshold<br><code>is_sensitive()</code> = no</span><b>→</b><span class="k"><code>UserData.remember()</code></span>
+</div>
+<span class="src">src/memory/service.py <span class="md">·</span> remember_turn (trimmed)</span>
+<pre><code>threshold = max(settings.min_confidence, min_confidence <span class="k">or</span> 0.0)   <span class="c"># voice can only raise it</span>
+user_data = UserData(user_id, store)
+<span class="k">if not</span> user_data.memory_enabled():
+    <span class="k">return</span> []
+<span class="k">with</span> _USER_LOCKS[user_id]:
+    <span class="k">for</span> fact <span class="k">in</span> extract_facts(message)[: settings.max_facts_per_turn]:
+        <span class="k">if</span> fact.confidence &lt; threshold: <span class="k">continue</span>
+        <span class="k">if</span> is_sensitive(fact.fact):         <span class="c"># account numbers, emails, passwords...</span>
+            logger.warning(<span class="k">"memory_fact_rejected_sensitive"</span>, ...); <span class="k">continue</span>
+        user_data.remember(fact.fact.strip(), fact.category, fact.confidence, ...)</code></pre>
+<p><code>UserData.remember()</code> first searches for a near-identical fact in the same category (at <code>dedup_similarity</code>) and <em>replaces</em> it, so "Is 35" supersedes "Is 34" rather than both being kept.</p>
+<h3>Read path</h3>
+<p>Hydrate (C3) adds the <code>top_k</code> memories relevant to the question, plus the newest goal memories. <code>BaseAgent._get_user_context_str</code> puts them, dated, in block 3.</p>
+<h3>Why "flat" search</h3>
+<p>The store's semantic index uses <code>ann_index_config: {"kind": "flat"}</code>: exact search. An approximate index could, in principle, rank all users' vectors globally and filter afterwards, dropping a user's own memories. Exact search rules that out whatever plan Postgres picks, and costs nothing at a few hundred rows per user.</p>
+</div>
+<aside class="side">
+<div class="panel files"><h4>Open these</h4><ul>
+<li><code>src/memory/service.py</code>: <code>remember_turn</code>, <code>schedule_remember_turn</code></li>
+<li><code>src/memory/extractor.py</code>: <code>ExtractedFact</code>, <code>may_contain_facts</code>, <code>is_sensitive</code>, <code>extract_facts</code></li>
+<li><code>src/persistence/user_data.py</code>: <code>remember</code>, <code>relevant_memories</code>, <code>goal_memories</code>, <code>forget_all</code></li>
+<li><code>src/web_app/memory_panel.py</code>: the user's view</li>
+</ul></div>
+<div class="panel warn"><h4>Privacy rules: keep them</h4><ul>
+<li>Answers produced with memories never enter the shared FAQ cache.</li>
+<li>The user's switch stops both saving and recall.</li>
+<li>Deletes are real deletes (the vector row cascades).</li>
+<li>Voice uses stricter thresholds and skips low-confidence transcripts: a misheard sentence becomes a wrong fact.</li>
+</ul></div>
+<div class="panel"><h4>Test it</h4><p><code>pytest tests/test_memory.py --no-cov</code> <span class="md">·</span> live: <code>FINNIE_EVAL_LIVE=1 pytest tests/evals/test_memory_evals.py -v -s</code></p></div>
+</aside>
+</div>
+</div>
+</section>
+
+<!-- C11 -->
+<section class="band" id="c11">
+<div class="wrap">
+<div class="sh"><div class="tag">C11</div><div><p class="where">src/core/ <span class="md">·</span> src/utils/{logger, redact}.py</p><h2>Core plumbing: gas, water, electricity</h2></div></div>
+<div class="cols">
+<div>
+<div class="grid2">
+<div class="panel"><h4><code>config.py</code> <span class="md">·</span> <code>get_settings()</code></h4><p>An <code>lru_cache</code>d singleton that merges <code>config.yaml</code> (nested models such as <code>LLMConfig</code>, <code>RAGConfig</code>, <code>VoiceConfig</code>) with environment variables from <code>.env</code>. Environment generally wins. If <code>AWS_SECRETS_NAME</code> is set, secrets are loaded into the environment before settings are built. API keys are whitespace-stripped.</p></div>
+<div class="panel"><h4><code>llm.py</code> <span class="md">·</span> <code>get_llm(streaming, model)</code></h4><p>One shared <code>ChatAnthropic</code> per (streaming, model) pair. <code>streaming=True</code> is what makes LangGraph emit per-token events from inside agent nodes; the classifier passes <code>streaming=False</code>. It leaves out <code>temperature</code> for newer models, which reject it, and sends <code>thinking: disabled</code> only when configured.</p></div>
+<div class="panel"><h4><code>embeddings.py</code> <span class="md">·</span> <code>embed()</code></h4><p>The one <code>SentenceTransformer</code> in the process, shared by RAG, the FAQ cache and the memory index. Don't construct a second one; it costs memory and seconds of start-up time.</p></div>
+<div class="panel"><h4><code>tracing.py</code> <span class="md">·</span> <code>setup_tracing()</code></h4><p>A no-op unless <code>tracing.enabled</code>. Instruments LangChain and LangGraph with OpenInference and exports spans to Phoenix: OTLP over HTTP for an <code>https://</code> endpoint (Cloud Run), gRPC for <code>http://host:port</code> (local <code>phoenix serve</code>).</p></div>
+<div class="panel"><h4><code>logger.py</code> <span class="md">·</span> <code>setup_logging()</code></h4><p>Structured JSON logs with a Cloud Logging <code>severity</code>. Log calls look like <code>logger.info("hydrate_loaded", holdings=3)</code>: an event name plus fields, never prose, so they can be counted and alerted on.</p></div>
+<div class="panel"><h4><code>redact.py</code> <span class="md">·</span> <code>redact()</code></h4><p>Scrubs secrets and sensitive values from log text. The voice worker's logs never include what was said; a local turn log exists for measurement only.</p></div>
+</div>
+</div>
+<aside class="side">
+<div class="panel ana"><h4>Analogy</h4><p>You don't think about the gas supply while cooking, until it fails. These modules are small, imported everywhere, and cached as singletons, which is also why tests reset them between runs.</p></div>
+<div class="panel warn"><h4>Gotchas</h4><ul>
+<li><code>get_settings</code>, <code>get_llm</code>, <code>build_graph</code>, breakers and backends are all cached. <code>tests/conftest.py</code> clears them between tests automatically.</li>
+<li><code>llm.thinking: adaptive</code> sends no parameter, so the model may think silently before its first token (about 9 s on goals questions). Voice turns it off.</li>
+<li><code>llm.classifier_model</code> gives the classifier its own model; voice uses Haiku.</li>
+</ul></div>
+<div class="panel"><h4>Test it</h4><p><code>pytest tests/test_llm_thinking.py tests/test_redact.py --no-cov</code></p></div>
+</aside>
+</div>
+</div>
+</section>
+
+<!-- C12 -->
+<section class="band alt" id="c12">
+<div class="wrap">
+<div class="sh"><div class="tag">C12</div><div><p class="where">src/web_app/</p><h2>The web app: the dining room</h2></div></div>
+<div class="cols">
+<div>
+<p><strong>Purpose.</strong> A Streamlit app with four tabs (Chat, Portfolio, Market, Goals), every page behind Google sign-in, and fast to show the sign-in page even on a cold server.</p>
+<h3>Start-up order matters</h3>
+<div class="flow" style="margin:6px 0 16px">
+<span><code>serve.py</code><br><small>container entry</small></span><b>→</b><span><code>warmup.start()</code><br><small>background thread: tracing, build_graph, retriever warm-up</small></span><b>→</b><span><code>app.py</code> auth gate<br><small>no LangChain imported yet</small></span><b>→</b><span><code>warmup.wait()</code><br><small>signed-in pages only</small></span><b>→</b><span class="k">tab view</span>
+</div>
+<span class="src">src/web_app/app.py (trimmed)</span>
+<pre><code>bootstrap_auth_secrets()            <span class="c"># writes .streamlit/secrets.toml from env on Cloud Run</span>
+<span class="k">import</span> streamlit <span class="k">as</span> st
+warmup.start()                      <span class="c"># the ~minute of imports runs alongside</span>
+st.set_page_config(...)
+
+<span class="k">if not</span> st.user.is_logged_in:         <span class="c"># raises if OAuth isn't configured: no bypass</span>
+    render_login_page(); st.stop()
+<span class="k">if not</span> is_user_authorized():
+    render_unauthorized_page(); st.stop()
+
+<span class="c"># Persistence imports LangGraph; keep them behind the gate.</span>
+warmup.wait_for_tracing()
+<span class="k">from</span> src.persistence.user_data <span class="k">import</span> DEFAULT_PROFILE
+<span class="k">from</span> src.web_app.session <span class="k">import</span> current_user_data, persisted, save_if_changed</code></pre>
+<p>In the container, <code>FINNIE_WARM_BEFORE_SERVE=1</code> makes <code>serve.py</code> keep the port closed until warm-up finishes, so Cloud Run's startup probe only routes traffic to a warm instance.</p>
+<h3>The chat page</h3>
+<p><code>views/chat.py</code> re-reads the saved active thread on every run and before each turn (<code>_ensure_conversation</code>, <code>_catch_up_with_saved_thread</code>), because a "New chat" on one device used to leave another device writing to the old thread. <code>_run_turn</code> streams with <code>st.write_stream(render_safe_stream(stream_workflow(..., sink=sink)))</code>.</p>
+<h3>The voice panel</h3>
+<p><code>voice.py</code> and <code>voice_panel.py</code> show Talk only to allowlisted users, show the privacy notice on first use, and call <code>mint_call_token()</code> server-side. The call itself is an <code>st.components.v2</code> component (<code>voice_call/</code>) that holds the LiveKit connection in the browser and draws the transcript and answer cards, so call events cause no Streamlit reruns.</p>
+</div>
+<aside class="side">
+<div class="panel files"><h4>Open these</h4><ul>
+<li><code>src/web_app/app.py</code>: gate, sidebar, navigation</li>
+<li><code>src/web_app/serve.py</code>, <code>warmup.py</code></li>
+<li><code>src/web_app/views/chat.py</code>, then <code>portfolio.py</code>, <code>market.py</code>, <code>goals.py</code></li>
+<li><code>src/web_app/session.py</code>, <code>auth.py</code>, <code>theme.py</code></li>
+<li><code>src/web_app/voice_panel.py</code>, <code>call_recap.py</code>, <code>voice_call/</code></li>
+</ul></div>
+<div class="panel warn"><h4>Gotchas</h4><ul>
+<li><strong>Never create a <code>pages/</code> folder next to <code>app.py</code>.</strong> Streamlit registers every file in it as a page that runs <em>without</em> <code>app.py</code>, and so without the sign-in gate.</li>
+<li>Keep heavy imports behind the gate, and heavy packages out of <code>requirements.txt</code>.</li>
+<li>Streamlit starts a new run on each click while the last is still working, so slow buttons need a guard (see the Portfolio tab's AI analysis).</li>
+<li>The embedded browser pane blocks the microphone; test calls in a real browser.</li>
+</ul></div>
+<div class="panel"><h4>Test it</h4><p><code>pytest tests/test_web_pages.py tests/test_serve.py tests/test_voice_page.py --no-cov</code></p></div>
+</aside>
+</div>
+</div>
+</section>
+
+<!-- C13 -->
+<section class="band" id="c13">
+<div class="wrap">
+<div class="sh"><div class="tag">C13</div><div><p class="where">src/voice/</p><h2>Voice: the phone line</h2></div></div>
+<div class="cols">
+<div>
+<p><strong>Purpose.</strong> Let a user talk to Finnie on a LiveKit call: Deepgram turns speech into text, the same graph answers, ElevenLabs speaks it (with Deepgram Aura as a backup voice). It runs as a separate worker process, in its own virtualenv and container.</p>
+<p><strong>The shape to remember:</strong> one big shell (<code>worker.py</code>, about 870 lines, which imports LiveKit) surrounded by small pure modules that don't, so the app and CI can import and test them.</p>
+<div class="tscroll">
+<table>
+<thead><tr><th>Module</th><th>Job</th><th>Key names</th></tr></thead>
+<tbody>
+<tr><td><code>access.py</code></td><td>Who may join this room</td><td><code>check_join</code>, <code>new_voice_room</code>, <code>is_allowed</code></td></tr>
+<tr><td><code>tokens.py</code></td><td>The only way the app starts a call</td><td><code>mint_call_token</code>, <code>VoiceRefused</code>, <code>close_other_calls</code></td></tr>
+<tr><td><code>limits.py</code></td><td>Call length, idle prompt, turn cap</td><td><code>CallMonitor.tick</code>, <code>call_budget_seconds</code></td></tr>
+<tr><td><code>turns.py</code></td><td>Preamble lines, slow-turn notices, sentence streaming</td><td><code>preamble</code>, <code>spoken_answer</code>, <code>TurnOutcome</code>, <code>StallWatch</code></td></tr>
+<tr><td><code>speech.py</code></td><td>Text that sounds right spoken</td><td><code>SpeechBuffer</code>, <code>normalize_for_speech</code>, <code>drop_screen_only</code>, <code>mask_amounts</code></td></tr>
+<tr><td><code>stt.py</code></td><td>Deepgram settings, transcript clean-up</td><td><code>deepgram_options</code>, <code>clean_transcript</code></td></tr>
+<tr><td><code>health.py</code></td><td>Vendor circuit breakers shared via cache</td><td><code>VendorHealth</code></td></tr>
+<tr><td><code>memory.py</code>, <code>recap.py</code></td><td>What to remember; the after-call summary</td><td><code>should_remember</code>, <code>build_recap</code>, <code>save_call_recap</code></td></tr>
+<tr><td><code>page_events.py</code></td><td>Messages to the caller's page</td><td><code>answer_event</code>, <code>spoken_event</code>, <code>notice_event</code></td></tr>
+<tr><td><code>usage.py</code></td><td>Cost and the one summary line per call</td><td><code>TokenMeter</code>, <code>call_summary</code></td></tr>
+<tr><td><code>prefetch.py</code></td><td>Filler lines per route</td><td><code>FILLERS</code></td></tr>
+<tr><td><code>runtime.py</code>, <code>preload.py</code></td><td>Worker settings; imports a forked process inherits</td><td><code>configure_process</code></td></tr>
+</tbody>
+</table>
+</div>
+<span class="src">src/voice/worker.py <span class="md">·</span> FinnieVoiceAgent.llm_node (heavily trimmed)</span>
+<pre><code>verdict = asyncio.ensure_future(self._preamble_for(question, self._classify_context()))
+to_page = page_sender(self.user_id)   <span class="c"># bound here: the graph's thread has no job context</span>
+
+<span class="k">def</span> produce():                       <span class="c"># runs on its own thread</span>
+    <span class="k">for</span> token <span class="k">in</span> stream_workflow(question, sink=sink, user_id=..., thread_id=...,
+                                 channel=<span class="k">"voice"</span>, interrupted_after=heard,
+                                 speak_amounts=speak, callbacks=[self.tokens]):
+        loop.call_soon_threadsafe(queue.put_nowait, token)
+    ...  <span class="c"># then: send the full answer to the page, schedule memory saves</span>
+threading.Thread(target=produce, daemon=True).start()
+
+<span class="k">for</span> line <span class="k">in await</span> verdict:            <span class="c"># filler + securities line</span>
+    <span class="k">yield</span> line; <span class="k">yield</span> FlushSentinel()
+<span class="k">async for</span> spoken <span class="k">in</span> spoken_answer(queue.get, outcome, discreet=<span class="k">not</span> speak, ...):
+    <span class="k">yield</span> spoken                       <span class="c"># the first sentence is flushed at once</span></code></pre>
+<p><strong>Interruptions.</strong> When the user cuts in, LiveKit stops the audio, but the graph run is left to finish, so the question still gets a saved answer. What the user actually heard goes into the next turn as <code>interrupted_after</code>.</p>
+<p><strong>Amounts are discreet by default.</strong> In discreet mode the model writes each figure in square brackets ("up about three percent today [$156.67]"). The screen keeps them; <code>drop_screen_only()</code> removes them from speech; <code>mask_amounts()</code> is the backstop.</p>
+<p><strong>Ending a call.</strong> Every end (hang-up, limit, stall, a new token closing the room) goes through the session's <code>close</code> handler → <code>wrap_up()</code>: save usage, wait for memories, write the recap, log <code>voice_call_summary</code>, delete the room, shut down. Don't rely on job-shutdown callbacks alone; after a hang-up they may not run.</p>
+</div>
+<aside class="side">
+<div class="panel files"><h4>Read in this order</h4><ul>
+<li><code>access.py</code> (short, pure)</li>
+<li><code>turns.py</code>, <code>speech.py</code></li>
+<li><code>limits.py</code></li>
+<li><code>worker.py</code>: <code>llm_node</code>, then <code>entrypoint</code> and <code>wrap_up</code></li>
+<li><code>spike/voice/README.md</code> for running it locally</li>
+</ul></div>
+<div class="panel warn"><h4>Gotchas</h4><ul>
+<li>Keep LiveKit imports out of the pure modules; LiveKit lives only in <code>requirements-voice.txt</code>.</li>
+<li><code>preload.py</code> must import only: no weights, threads or sockets, which a fork can't inherit. It must never raise.</li>
+<li><code>noise_cancellation: bvc</code> and <code>interruption_mode: adaptive</code> work only on LiveKit Cloud; locally they log and fall back.</li>
+<li>Judge turn-taking from the worker pool's logs, not a laptop.</li>
+</ul></div>
+<div class="panel"><h4>Test it</h4><p><code>pytest tests/test_voice_*.py --no-cov</code> <span class="md">·</span> worker in text mode: <code>.venv-voice/bin/python -m pytest tests/test_voice_worker.py --no-cov</code> <span class="md">·</span> whole simulated calls: <code>FINNIE_EVAL_CALLS=1 …test_simulated_calls.py</code></p></div>
+</aside>
+</div>
+</div>
+</section>
+
+<!-- C14 -->
+<section class="band alt" id="c14">
+<div class="wrap">
+<div class="sh"><div class="tag">C14</div><div><p class="where">docker/ <span class="md">·</span> deploy/ <span class="md">·</span> cloudbuild.yaml <span class="md">·</span> .github/workflows/</p><h2>Deployment and CI: the building and the inspection</h2></div></div>
+<div class="cols">
+<div>
+<figure style="margin-top:0">
+<div class="dgbox">
+<svg class="dg" viewBox="0 0 860 250" role="img" aria-label="Deployment: Cloud Build builds two image targets, deploys the app service and the voice worker pool on Cloud Run, both using Cloud SQL Postgres and Secret Manager">
+<defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<rect x="20" y="95" width="150" height="60" rx="8" class="box"/><text x="95" y="120" text-anchor="middle" font-weight="800">Cloud Build</text><text x="95" y="139" text-anchor="middle" font-size="12" class="sub">cloudbuild.yaml</text>
+<rect x="230" y="30" width="170" height="60" rx="8" class="box"/><text x="315" y="55" text-anchor="middle" font-weight="800">app image</text><text x="315" y="74" text-anchor="middle" font-size="12" class="sub">Dockerfile, final stage</text>
+<rect x="230" y="160" width="170" height="60" rx="8" class="box"/><text x="315" y="185" text-anchor="middle" font-weight="800">voice image</text><text x="315" y="204" text-anchor="middle" font-size="12" class="sub">--target voice</text>
+<rect x="460" y="30" width="200" height="60" rx="8" class="box hot"/><text x="560" y="55" text-anchor="middle" font-weight="800">Cloud Run service</text><text x="560" y="74" text-anchor="middle" font-size="12" class="sub">entrypoint: migrate → serve</text>
+<rect x="460" y="160" width="200" height="60" rx="8" class="box hot"/><text x="560" y="185" text-anchor="middle" font-weight="800">Worker pool finnie-voice</text><text x="560" y="204" text-anchor="middle" font-size="12" class="sub">env copied by worker_env.py</text>
+<rect x="710" y="70" width="130" height="50" rx="8" class="box"/><text x="775" y="100" text-anchor="middle" font-weight="800" font-size="13">Cloud SQL</text>
+<rect x="710" y="135" width="130" height="50" rx="8" class="box"/><text x="775" y="165" text-anchor="middle" font-weight="800" font-size="13">Secret Manager</text>
+<path class="ln" d="M170,115 L226,62" marker-end="url(#ah3)"/><path class="ln" d="M170,135 L226,188" marker-end="url(#ah3)"/>
+<path class="ln" d="M400,60 L456,60" marker-end="url(#ah3)"/><path class="ln" d="M400,190 L456,190" marker-end="url(#ah3)"/>
+<path class="ln dash" d="M660,70 L706,90"/><path class="ln dash" d="M660,180 L706,105"/><path class="ln dash" d="M660,80 L706,150"/><path class="ln dash" d="M660,190 L706,165"/>
+</svg>
+</div>
+<figcaption>Two images from one Dockerfile, two Cloud Run targets, one database. The voice image installs its extra packages pinned to the app's exact versions, because both share the checkpoint tables.</figcaption>
+</figure>
+<ul>
+<li><strong><code>docker/entrypoint.sh</code></strong> runs <code>python -m src.persistence.migrate</code> before Streamlit when <code>DATABASE_URL</code> is set, so a revision with a broken database never takes traffic.</li>
+<li><strong><code>cloudbuild.yaml</code></strong> deploys an immutable <code>:$BUILD_ID</code> image with <code>gcloud run deploy</code>, which merges into the live service: unnamed settings carry over.</li>
+<li><strong><code>deploy/setup_gcp.sh</code></strong> is a one-time wizard: Cloud SQL, a runtime service account, secrets, permissions, the voice stage and voice alerts. Its settings live in <code>deploy/.gcp.env</code>.</li>
+<li><strong><code>deploy/worker_env.py</code></strong> (standard library only, runs in Cloud Build) copies the app service's secret references and voice flags to the worker pool on every deploy.</li>
+<li><strong><code>deploy/voice_monitoring.py</code></strong> writes the log-based metrics and alert policies; a test checks that they read fields the worker really logs.</li>
+<li><strong>CI</strong> (<code>.github/workflows/ci.yml</code>) runs <code>pytest</code> on every PR and push to main, with a pgvector Postgres 16 service, so the Postgres variants of the persistence and memory tests run too. No secrets, so live evals stay on demand. <code>changelog.yml</code> adds each merged PR to <code>CHANGELOG.md</code>.</li>
+</ul>
+</div>
+<aside class="side">
+<div class="panel files"><h4>Open these</h4><ul>
+<li><code>docker/Dockerfile</code>: stages <code>builder</code>, <code>voice-builder</code>, <code>voice</code>, final</li>
+<li><code>docker/entrypoint.sh</code>, <code>cloudbuild.yaml</code></li>
+<li><code>deploy/worker_env.py</code>, <code>setup_gcp.sh</code></li>
+<li><code>.github/workflows/ci.yml</code></li>
+</ul></div>
+<div class="panel warn"><h4>Gotchas</h4><ul>
+<li>A new secret the graph needs goes into <code>worker_env.py</code>'s lists, not <code>cloudbuild.yaml</code>, or the voice worker won't get it.</li>
+<li>The app keeps <code>FINNIE_VOICE_ENABLED=0</code> until the worker pool exists, so Talk never shows without a worker.</li>
+<li>A worker pool gets 10 s from SIGTERM to SIGKILL, so a deploy ends calls in progress.</li>
+<li>An empty <code>ALLOWED_EMAILS</code> lets any Google account into the app; an empty voice allowlist lets nobody into voice.</li>
+</ul></div>
+<div class="panel"><h4>Test it</h4><p><code>pytest tests/test_deploy_worker_env.py tests/test_deploy_voice_monitoring.py --no-cov</code></p></div>
+</aside>
+</div>
+</div>
+</section>
+
+<!-- C15 -->
+<section class="band" id="c15">
+<div class="wrap">
+<div class="sh"><div class="tag">C15</div><div><p class="where">tests/ <span class="md">·</span> tests/evals/</p><h2>Tests and evals: how you know it still works</h2></div></div>
+<div class="cols">
+<div>
+<p>The repo has two kinds of checks. <strong>Tests</strong> are fast and deterministic, and run in CI on every PR. <strong>Evals</strong> measure quality with real models or real audio; the offline ones run in CI, the costly ones only when you ask.</p>
+<div class="tscroll">
+<table>
+<thead><tr><th>You changed…</th><th>Run</th></tr></thead>
+<tbody>
+<tr><td>Graph wiring, flags, streaming</td><td><code>test_workflow_fast_path.py</code>, <code>test_workflow_router.py</code>, <code>test_voice_channel.py</code></td></tr>
+<tr><td>Classifier prompt or routing</td><td><code>test_classify.py</code>; live: <code>scripts/run_phoenix_evals.py --routing</code></td></tr>
+<tr><td>Prompt layout</td><td><code>test_prompt_caching.py</code>; live: <code>evals/test_prompt_cache_evals.py</code></td></tr>
+<tr><td>An agent's answer style</td><td><code>test_agents.py</code>, <code>evals/test_disclaimer_evals.py</code>; live: <code>--quality</code></td></tr>
+<tr><td>RAG, chunking, articles</td><td><code>test_rag.py</code>, <code>evals/test_rag_retrieval.py</code>, <code>evals/test_chunk_overlap.py</code></td></tr>
+<tr><td>Anything touching user data</td><td><code>test_persistence.py</code> (on Postgres too)</td></tr>
+<tr><td>Memory</td><td><code>test_memory.py</code>; live: <code>evals/test_memory_evals.py</code></td></tr>
+<tr><td>Speech shaping</td><td><code>test_voice_speech.py</code>, <code>evals/test_speech_shaping.py</code></td></tr>
+<tr><td>Transcription settings</td><td><code>FINNIE_EVAL_AUDIO=1 … evals/test_stt_evals.py</code></td></tr>
+<tr><td>Turn-taking, end to end</td><td><code>evals/test_simulated_calls.py</code>, <code>scripts/voice_turn_sweep.py</code></td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>What <code>conftest.py</code> does for you.</strong> It mocks the required environment variables, clears every cached singleton between tests, sets <code>DATABASE_URL=""</code> so the suite always uses the in-memory backend (even if your <code>.env</code> points at a real database), and swaps the store's embedder for a deterministic <code>hash_embed</code>, so tests don't load the real model. Mark a test <code>@pytest.mark.real_embeddings</code> to opt out.</p>
+</div>
+<aside class="side">
+<div class="panel ana"><h4>Analogy</h4><p>Tests are the line check before service: is every station stocked, does every burner light. Evals are the tasting panel: slower, costs money, but tells you whether the food is any good.</p></div>
+<div class="panel"><h4>Everyday commands</h4><p><code>pytest --no-cov</code> (fast) <span class="md">·</span> <code>pytest</code> (with coverage) <span class="md">·</span> <code>pytest tests/evals -v</code> (offline evals)</p></div>
+</aside>
+</div>
+
+<div class="quiz" id="qz4">
+<h3>Check yourself: state, front doors and shipping</h3>
+<p class="tally"></p>
+<div class="q"><p>1. Why can't code holding a <code>UserData</code> read another user's holdings?</p><div class="opts">
+<button class="opt" type="button">Postgres row-level security blocks it</button>
+<button class="opt" type="button" data-ok>It is bound to one user's namespace and has no method that takes another user id</button>
+<button class="opt" type="button">Holdings are encrypted per user</button>
+</div><p class="why">Isolation is enforced in the application by construction. LangGraph owns the queries, so RLS has no per-request hook.</p></div>
+<div class="q"><p>2. When does memory extraction run for a chat turn?</p><div class="opts">
+<button class="opt" type="button">Before the agent, so the answer can use the new fact</button>
+<button class="opt" type="button" data-ok>After the answer is on screen, on a background thread, and only if the message has a first-person word</button>
+<button class="opt" type="button">Nightly, in a batch job</button>
+</div><p class="why"><code>schedule_remember_turn</code> hands the work to a small thread pool; <code>may_contain_facts</code> skips the model for most messages.</p></div>
+<div class="q"><p>3. Why does <code>app.py</code> import no LangChain code before the sign-in check?</p><div class="opts">
+<button class="opt" type="button">LangChain doesn't work before sign-in</button>
+<button class="opt" type="button" data-ok>So the sign-in page appears at once on a cold instance while the heavy imports run in the warm-up thread</button>
+<button class="opt" type="button">For security: LangChain could leak data</button>
+</div><p class="why">Imports take tens of seconds on a cold start. The gate is drawn first; signed-in pages wait for <code>warmup</code>.</p></div>
+<div class="q"><p>4. Why does <code>migrate</code> poll with <code>pg_try_advisory_lock</code> rather than wait in <code>pg_advisory_lock</code>?</p><div class="opts">
+<button class="opt" type="button">Polling is faster</button>
+<button class="opt" type="button" data-ok>A waiter blocked inside a lock statement holds a transaction open, and <code>CREATE INDEX CONCURRENTLY</code> waits for it: a deadlock</button>
+<button class="opt" type="button">Cloud SQL doesn't support blocking locks</button>
+</div><p class="why">This was reproduced with four concurrent migrations on a fresh database. Polling outside a transaction avoids it.</p></div>
+<div class="q"><p>5. You add a secret the agents need. The chat works after deploy, but voice calls fail. What was missed?</p><div class="opts">
+<button class="opt" type="button">The secret must be added to <code>config.yaml</code></button>
+<button class="opt" type="button" data-ok>Adding it to <code>deploy/worker_env.py</code>'s lists, which copy the app's secret references to the worker pool</button>
+<button class="opt" type="button">Restarting LiveKit</button>
+</div><p class="why">The worker pool gets its environment from the app service on each deploy, through those lists.</p></div>
+</div>
+</div>
+</section>
+
+<!-- DAY ONE -->
+<section class="band alt" id="day1">
+<div class="wrap">
+<div class="sh"><div class="tag">✓</div><div><h2>Your first day with the code</h2></div></div>
+<div class="cols">
+<div>
+<h3 style="margin-top:0">A reading order, about three hours</h3>
+<ol class="steps">
+<li><div><span class="at">CLAUDE.md</span><p>The project's own field notes. Skim the Architecture section once, now that you have the map.</p></div></li>
+<li><div><span class="at">src/core/state.py</span><p>Every field the pipeline passes around. Everything else reads or writes these.</p></div></li>
+<li><div><span class="at">src/workflow/graph.py</span><p><code>build_graph</code>, then <code>run_workflow</code> and <code>stream_workflow</code>.</p></div></li>
+<li><div><span class="at">src/workflow/hydrate.py, faq_cache.py, classify.py</span><p>In that order; hydrate is the shortest.</p></div></li>
+<li><div><span class="at">src/agents/base_agent.py → finance_qa_agent.py</span><p>Then skim one more agent to see the pattern repeat.</p></div></li>
+<li><div><span class="at">src/utils/parallel.py, src/data/yfinance_client.py</span><p>The resilience recipe.</p></div></li>
+<li><div><span class="at">src/persistence/user_data.py</span><p>Its docstring is the storage layout.</p></div></li>
+<li><div><span class="at">src/web_app/app.py → views/chat.py</span><p>Where a real user's question enters.</p></div></li>
+<li><div><span class="at">tests/conftest.py, then run pytest --no-cov</span><p>See it all pass on your machine before you change anything.</p></div></li>
+</ol>
+</div>
+<aside class="side">
+<div class="panel"><h4>Where to look when…</h4>
+<div class="tscroll"><table>
+<tbody>
+<tr><td>The wrong agent answered</td><td><code>classify.py</code>; <code>ROUTING_CASES</code></td></tr>
+<tr><td>An answer ignores the user's profile</td><td><code>hydrate.py</code>; log <code>hydrate_loaded</code></td></tr>
+<tr><td>A stale or wrong answer was reused</td><td><code>faq_cache_write_node</code> rules</td></tr>
+<tr><td>The Claude bill went up</td><td>log <code>prompt_cache_inactive</code>; blocks 1–2</td></tr>
+<tr><td>Market numbers are missing</td><td>logs <code>circuit_open</code>, <code>served_stale_cache</code></td></tr>
+<tr><td>Old chats won't load</td><td><code>CHECKPOINT_TYPES</code></td></tr>
+<tr><td>Sign-in page is slow</td><td>imports above the gate in <code>app.py</code></td></tr>
+<tr><td>Voice feels slow to start</td><td>turn log <code>verdict_s</code>, <code>finnie_first_sentence_s</code>; <code>scripts/voice_latency.py</code></td></tr>
+<tr><td>A voice call's cost</td><td>log <code>voice_call_summary</code>; <code>scripts/voice_report.py</code></td></tr>
+</tbody>
+</table></div>
+</div>
+<div class="panel" style="text-align:center">
+<p style="margin-bottom:6px;font-weight:800">Quiz score</p>
+<p class="score" id="total">0 / 0</p>
+<p style="margin:10px 0 0"><button class="btn" id="reset" type="button">Reset all answers</button></p>
+</div>
+</aside>
+</div>
+</div>
+</section>
+
+<footer class="band">
+<div class="wrap">
+<p><a href="./">All Finnie guides</a> <span class="md">·</span> <a href="https://github.com/vijaybhorems/finnie">Source on GitHub</a></p>
+<p>Written from the Finnie repository at commit 48c32e4 (branch claude/feedback-fixes), 7 December 2026. Companion to the Finnie Field Guide, which covers how and why the system got this way.</p>
+</div>
+</footer>
+
+<script>
+{
+const total=document.getElementById('total');
+const quizzes=[...document.querySelectorAll('.quiz')];
+const all=quizzes.reduce((a,q)=>a+q.querySelectorAll('.q').length,0);
+const update=()=>{
+ let right=0;
+ quizzes.forEach(z=>{const qs=[...z.querySelectorAll('.q')];const d=qs.filter(q=>q.classList.contains('done'));const r=d.filter(q=>q.querySelector('.opt.right.chosen'));right+=r.length;z.querySelector('.tally').textContent=d.length===qs.length?r.length+' of '+qs.length+' right':d.length+' of '+qs.length+' answered'});
+ total.textContent=right+' / '+all;
+};
+document.addEventListener('click',e=>{
+ const b=e.target.closest('.opt');
+ if(!b)return;
+ const q=b.closest('.q');
+ if(q.classList.contains('done'))return;
+ q.classList.add('done');
+ b.classList.add('chosen');
+ q.querySelectorAll('.opt').forEach(o=>{o.disabled=true;if(o.hasAttribute('data-ok'))o.classList.add('right')});
+ if(!b.hasAttribute('data-ok'))b.classList.add('wrong');
+ update();
+});
+document.getElementById('reset').addEventListener('click',()=>{
+ document.querySelectorAll('.q').forEach(q=>{q.classList.remove('done');q.querySelectorAll('.opt').forEach(o=>{o.disabled=false;o.classList.remove('right','wrong','chosen')})});
+ update();
+});
+update();
+}
+</script>
+</body>
+</html>

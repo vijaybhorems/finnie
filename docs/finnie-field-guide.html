@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finnie Field Guide</title>
+<meta name="description" content="How a multi-agent AI finance assistant was built, decision by decision, July to December 2026. Analogies, diagrams and quizzes for beginner AI engineers.">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Finnie Field Guide">
+<meta property="og:description" content="How a multi-agent AI finance assistant was built, decision by decision, July to December 2026. Analogies, diagrams and quizzes for beginner AI engineers.">
+<meta property="og:url" content="https://vijaybhorems.github.io/finnie/finnie-field-guide.html">
+<meta property="og:image" content="https://vijaybhorems.github.io/finnie/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning: a patient field guide for a beginner AI engineer
+   IDEA a surveyor's route map: each stop on the route is one stretch of real Finnie sessions
+   PICTURE a contour map with a magenta route through 12 dated stops, each a link to its section
+   COLOUR land #fbfbf2, sea #bfe3ee, contour brown #a8551b, ink #13242e, route magenta #d6127e; night #0d1c24
+   TYPE Overpass 800 for headings, Overpass for text
+   LAYOUT title across the top, map full width beneath; sections: story left, analogy and decision panels right; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--bg2:light-dark(#f1f6f1,#102530);--ink:light-dark(#13242e,#e3ecef);--mute:light-dark(#4b5d66,#9fb4bc);--sea:light-dark(#bfe3ee,#173746);--sea2:light-dark(#a9d7e6,#1d4252);--brown:light-dark(#a8551b,#d9905a);--route:light-dark(#d6127e,#ff5fab);--panel:light-dark(#ffffff,#132a35);--line:light-dark(#d8dccb,#284652);--good:light-dark(#17703f,#62d394);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.08;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(26px,3.4vw,36px)}
+h3{font-size:19px;letter-spacing:-.01em;margin:26px 0 8px}
+p{margin:0 0 14px}
+ul,ol{margin:0 0 14px;padding-left:22px}
+li{margin-bottom:6px}
+a{color:var(--route)}
+code{font:15px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:color-mix(in srgb,var(--sea) 55%,transparent);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+strong{font-weight:800}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--bg2)}
+.hero{background:var(--sea);padding-bottom:0}
+.lede{font-size:clamp(17px,1.6vw,19px);max-width:62ch;margin-top:14px}
+.fig{position:relative;min-height:340px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+#map{margin-top:22px;margin-inline:calc(-1 * max(5vw,16px));height:330px}
+#map a{cursor:pointer}
+#map a:focus-visible circle{stroke-width:6}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15em),1fr));gap:12px;padding:18px 0 26px}
+.key{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:15px;line-height:1.45}
+.key b{display:block;font-size:16px;margin-bottom:2px}
+.score{font-size:30px;font-weight:800;line-height:1;color:var(--route)}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);background:var(--bg);border-bottom:1px solid var(--line);scrollbar-width:thin}
+nav.scroll a{flex:none;text-decoration:none;color:var(--ink);font-size:14px;font-weight:600;padding:8px 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel)}
+nav.scroll a:hover{border-color:var(--route)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.sh{display:flex;gap:14px;align-items:flex-start;margin-bottom:20px}
+.wp{flex:none;width:44px;height:44px;border-radius:50%;border:4px solid var(--route);display:grid;place-items:center;font-weight:800;font-size:18px;background:var(--bg);margin-top:2px}
+.when{color:var(--brown);font-weight:800;font-size:15px;margin:0 0 4px}
+.cols{display:grid;gap:22px 40px}
+@media(min-width:900px){.cols{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}}
+.side{display:grid;gap:16px;align-content:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;font-size:16px}
+.panel h4{margin:0 0 6px;font-size:16px;font-weight:800}
+.panel p:last-child,.panel ul:last-child{margin-bottom:0}
+.ana{background:color-mix(in srgb,var(--sea) 70%,var(--panel));border-color:var(--sea2)}
+.ana h4{color:var(--ink)}
+.dec dl{margin:0;display:grid;gap:8px}
+.dec dt{font-weight:800;font-size:14px;color:var(--brown)}
+.dec dd{margin:0 0 4px}
+figure{margin:26px 0 8px}
+figcaption{font-size:15px;color:var(--mute);margin-top:8px;max-width:75ch}
+svg.dg{display:block;width:100%;height:auto;color:var(--ink)}
+.dgbox{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.dgbox svg.dg{min-width:600px}
+svg.dg text{font-family:Overpass,system-ui,sans-serif;fill:currentColor}
+svg.dg .sub{fill:var(--mute)}
+svg.dg .box{fill:var(--bg);stroke:currentColor;stroke-width:1.5}
+svg.dg .hot{stroke:var(--route);stroke-width:2.5}
+svg.dg .ln{stroke:currentColor;stroke-width:1.5;fill:none}
+svg.dg .dash{stroke-dasharray:5 4}
+svg.dg .dot{fill:var(--route)}
+svg.dg .bad{stroke:var(--bad)}
+svg.dg .good{stroke:var(--good)}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:minmax(8em,15em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
+.bar i{display:block;height:20px;border-radius:3px;background:var(--brown)}
+.bar i.r{background:var(--route)}
+.bar i.s{background:var(--sea2)}
+.bar span:last-child{white-space:nowrap;font-weight:800;text-align:right}
+@media(max-width:600px){.bar{grid-template-columns:minmax(0,1fr) auto}.bar span:first-child{grid-column:1/-1}.bar i{grid-column:1/2}}
+.stackbar{display:flex;height:46px;border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+.stackbar div{display:grid;place-items:center;font-size:13px;font-weight:800;color:#13242e;text-align:center;line-height:1.1;padding:0 4px}
+.stackkey{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:8px}
+.stackkey span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;background:var(--c);vertical-align:-1px}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.flow span{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-size:15px;line-height:1.3}
+.flow span.k{border-color:var(--route);border-width:2px}
+.flow b{color:var(--brown);font-size:18px}
+.blocks{display:grid;gap:14px}
+@media(min-width:700px){.blocks{grid-template-columns:1fr 1fr}}
+.req h5{margin:0 0 8px;font-size:15px;font-weight:800}
+.blk{border-radius:8px;padding:10px 12px;margin-bottom:6px;font-size:15px;line-height:1.35;border:1px solid var(--line)}
+.blk small{display:block;font-weight:800;font-size:13px;margin-top:3px}
+.b1{background:color-mix(in srgb,var(--route) 16%,var(--panel))}
+.b2{background:color-mix(in srgb,var(--brown) 16%,var(--panel))}
+.b3{background:var(--panel);border-style:dashed}
+.pyr{display:grid;gap:6px;justify-items:center}
+.pyr div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:15px;line-height:1.35;text-align:center}
+.pyr div b{display:block}
+.pyr div:nth-child(1){width:min(100%,46%);border-color:var(--route);border-width:2px}
+.pyr div:nth-child(2){width:min(100%,58%)}
+.pyr div:nth-child(3){width:min(100%,70%)}
+.pyr div:nth-child(4){width:min(100%,84%)}
+.pyr div:nth-child(5){width:100%;background:color-mix(in srgb,var(--sea) 55%,var(--panel))}
+@media(max-width:600px){.pyr div{width:100%!important}}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:6px 0 14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:800;font-size:14px}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16em),1fr));gap:10px 22px;margin-top:18px}
+.gl div{border-top:2px solid var(--brown);padding-top:8px;font-size:15px;line-height:1.45}
+.gl b{display:block;font-size:16px}
+.quiz{margin-top:30px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px clamp(14px,2.5vw,26px)}
+.quiz>h3{margin:0 0 4px;font-size:22px}
+.quiz .tally{color:var(--mute);font-size:15px;margin-bottom:6px}
+.q{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+.q>p{font-weight:800;margin-bottom:10px}
+.opts{display:grid;gap:8px}
+.opt{font:inherit;font-size:16px;text-align:left;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer;line-height:1.4}
+.opt:hover:not(:disabled){border-color:var(--route)}
+.opt:focus-visible{outline:3px solid var(--route);outline-offset:2px}
+.opt:disabled{cursor:default}
+.opt.right{border-color:var(--good);background:color-mix(in srgb,var(--good) 12%,var(--bg))}
+.opt.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--bg))}
+.opt.right::after{content:"  Correct";font-weight:800;color:var(--good)}
+.opt.wrong::after{content:"  Not quite";font-weight:800;color:var(--bad)}
+.why{display:none;margin:10px 0 0;font-size:16px;padding:10px 14px;border-radius:8px;background:color-mix(in srgb,var(--sea) 45%,transparent)}
+.q.done .why{display:block}
+.btn{font:inherit;font-weight:800;font-size:15px;color:var(--ink);background:var(--panel);border:1.5px solid var(--line);border-radius:99px;padding:9px 16px;min-height:44px;cursor:pointer}
+.btn:hover{border-color:var(--route)}
+.principles{counter-reset:p}
+footer{font-size:15px;color:var(--mute)}
+@media(max-width:600px){body{font-size:16px}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);font-weight:800}#map{height:auto}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}#route{animation:none!important}}
+@keyframes draw{from{stroke-dashoffset:var(--len)}to{stroke-dashoffset:0}}
+.md{font-family:system-ui,-apple-system,sans-serif;font-weight:400}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <h1>Building Finnie: an AI engineering field guide</h1>
+  <p class="lede">Five months of real work on Finnie, a multi-agent finance tutor, retold for someone new to AI engineering. Each stop on the route below is a stretch of sessions from July 12 to December 2, 2026: what was asked or broke, what was decided, what it cost, and a short quiz to check yourself.</p>
+  <div id="map" class="fig" aria-label="Route map of 13 stops from July 12 to December 2, 2026"><svg id="mapsvg" role="img" aria-label="A route through 13 dated stops; each stop links to its section"></svg></div>
+  <div class="legend">
+   <div class="key"><b>Basics</b>The idea in plain words, with the terms you'll hear at work.</div>
+   <div class="key ana"><b>Analogy</b>An everyday picture to hang the idea on.</div>
+   <div class="key"><b>Decision and trade-off</b>What Finnie chose, what it gave up, and why.</div>
+   <div class="key"><b>Your quiz score</b><span class="score" id="total">0 / 39</span> <button class="btn" id="reset" type="button" style="margin-left:8px">Reset</button></div>
+  </div>
+ </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+ <a href="#words">Words</a><a href="#s1">1 Baseline</a><a href="#s2">2 Speed</a><a href="#s3">3 Fast path</a><a href="#s4">4 Prompt cache</a><a href="#s5">5 Memory</a><a href="#s6">6 Hybrid search</a><a href="#s7">7 Cold starts</a><a href="#s8">8 Voice design</a><a href="#s9">9 Voice latency</a><a href="#s10">10 Voice safety</a><a href="#s11">11 Silent failures</a><a href="#s12">12 What next</a><a href="#s13">13 Feedback</a><a href="#sheet">Cheat sheet</a>
+</nav>
+
+<section class="band" id="words">
+ <div class="wrap">
+  <h2>Twelve words you'll meet on the way</h2>
+  <div class="gl">
+   <div><b>LLM</b>A large language model such as Claude. Text in, text out. Strong at language and judgement, weak at guaranteed arithmetic, and it knows nothing after its training cutoff.</div>
+   <div><b>Agent</b>An LLM call with a role-specific prompt plus the data or tools it may use. Finnie has seven: Q&amp;A, tax, portfolio, market, goals, news and (from December) briefing.</div>
+   <div><b>Embedding</b>A list of numbers that captures what a piece of text means. Texts with similar meaning get nearby numbers, measured by <em>cosine similarity</em> (1.0 means identical direction).</div>
+   <div><b>RAG</b>Retrieval-augmented generation: find the knowledge-base passages closest to the question and paste them into the prompt so the answer is grounded.</div>
+   <div><b>Token</b>The unit models read and bill by, roughly ¾ of a word. Prompts and answers are priced per million tokens.</div>
+   <div><b>Latency, p50 and p95</b>How long something takes. p50 is the typical case (half are faster), p95 the slow tail (only 1 in 20 is slower).</div>
+   <div><b>Structured output</b>Asking the model to fill a typed schema (fields with types) instead of free text you then parse with fragile regular expressions.</div>
+   <div><b>Cache</b>A saved answer reused instead of recomputed. Every cache needs a rule for when its answers go stale.</div>
+   <div><b>Circuit breaker</b>A wrapper that stops calling a failing service for a while after repeated errors, then lets one test request through.</div>
+   <div><b>Cold start</b>The delay while a fresh server instance boots and loads its libraries before it can answer anyone.</div>
+   <div><b>Eval</b>A test of model behaviour (routing, quality, safety), often scored by code or by another model acting as judge.</div>
+   <div><b>Regression test</b>A test written after a bug, which fails if the bug ever comes back.</div>
+  </div>
+ </div>
+</section>
+
+<!-- 1 -->
+<section class="band alt" id="s1">
+ <div class="wrap">
+  <header class="sh"><span class="wp">1</span><div><p class="when">July 12, 2026</p><h2>The baseline: models write the words, code does the maths</h2></div></header>
+  <div class="cols">
+   <div>
+    <p>The first session in this run was a small one: bring the README up to date after a Life-Event Timeline was added to the Goals tab. It's the right moment to look at the system's shape before five months of change.</p>
+    <h3>Basics</h3>
+    <ul>
+     <li><strong>Orchestration.</strong> LangGraph runs a small state machine. Each question passes a <em>guardrail</em> (is this about finance?), a <em>router</em> (which specialist?), then one of six agents. One shared object, <code>FinnieState</code>, carries everything between steps.</li>
+     <li><strong>Knowledge.</strong> Articles in six categories are cut into chunks, embedded, and stored in a FAISS index. Two agents, Q&amp;A and Tax, retrieve from it. The other four use live data.</li>
+     <li><strong>Live data.</strong> Market prices (yfinance, Alpha Vantage), macro figures (FRED) and news each have their own client, with a cache in front and a circuit breaker around it.</li>
+     <li><strong>The planning engine.</strong> Savings projections and life events (inheritance, home purchase, child, college, job change, retirement) are pure, deterministic Python. One invariant is tested: with zero events it must reproduce the baseline projection exactly.</li>
+    </ul>
+    <p>Notice the split that runs through the whole story: the model explains, the code computes. A spoken or written number that comes from the model's own arithmetic is a number nobody can test.</p>
+   </div>
+   <div class="side">
+    <div class="panel ana"><h4>Analogy: a hospital</h4><p>The front desk checks you're in the right hospital (guardrail). The triage nurse picks a specialist (router). The specialist reads the textbook (RAG) and the live monitors (data APIs), and sends blood to the lab machine rather than guessing a count by eye (planning engine). A circuit breaker is the fuse box: after repeated faults it cuts the line, then tries again later.</p></div>
+    <div class="panel dec"><h4>Decision and trade-off</h4><dl><dt>Chosen</dt><dd>Numbers come from tested code; the model only explains them.</dd><dt>Given up</dt><dd>The flexibility of letting the model compute anything it's asked.</dd><dt>Why</dt><dd>Finance answers must be right and repeatable. This choice pays off again in December's "what if" feature.</dd></dl></div>
+   </div>
+  </div>
+  <figure>
+   <div class="dgbox"><svg class="dg" viewBox="0 0 780 300" role="img" aria-label="July pipeline: question, guardrail, router, one of six agents, answer; three model calls in a row">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+    <rect class="box" x="10" y="75" width="100" height="50" rx="8"/><text x="60" y="105" text-anchor="middle" font-size="14" font-weight="800">Question</text>
+    <rect class="box" x="140" y="75" width="110" height="50" rx="8"/><text x="195" y="105" text-anchor="middle" font-size="14" font-weight="800">Guardrail</text><circle class="dot" cx="246" cy="79" r="6"/>
+    <text class="sub" x="195" y="143" text-anchor="middle" font-size="12">on topic?</text>
+    <rect class="box" x="280" y="75" width="110" height="50" rx="8"/><text x="335" y="105" text-anchor="middle" font-size="14" font-weight="800">Router</text><circle class="dot" cx="386" cy="79" r="6"/>
+    <text class="sub" x="335" y="143" text-anchor="middle" font-size="12">which agent?</text>
+    <rect class="box" x="420" y="20" width="170" height="160" rx="8"/><circle class="dot" cx="586" cy="24" r="6"/>
+    <text x="505" y="44" text-anchor="middle" font-size="14" font-weight="800">6 agents</text>
+    <text x="505" y="68" text-anchor="middle" font-size="12">Finance Q&amp;A</text><text x="505" y="86" text-anchor="middle" font-size="12">Tax education</text><text x="505" y="104" text-anchor="middle" font-size="12">Portfolio</text><text x="505" y="122" text-anchor="middle" font-size="12">Market analysis</text><text x="505" y="140" text-anchor="middle" font-size="12">Goal planning</text><text x="505" y="158" text-anchor="middle" font-size="12">News synthesizer</text>
+    <rect class="box" x="630" y="75" width="140" height="50" rx="8"/><text x="700" y="98" text-anchor="middle" font-size="14" font-weight="800">Answer</text><text class="sub" x="700" y="115" text-anchor="middle" font-size="12">+ disclaimer</text>
+    <rect class="box" x="140" y="190" width="110" height="40" rx="8"/><text x="195" y="215" text-anchor="middle" font-size="13">Refusal</text>
+    <line class="ln" x1="110" y1="100" x2="138" y2="100" marker-end="url(#ar)"/>
+    <line class="ln" x1="250" y1="100" x2="278" y2="100" marker-end="url(#ar)"/>
+    <line class="ln" x1="390" y1="100" x2="418" y2="100" marker-end="url(#ar)"/>
+    <line class="ln" x1="590" y1="100" x2="628" y2="100" marker-end="url(#ar)"/>
+    <line class="ln" x1="195" y1="150" x2="195" y2="188" marker-end="url(#ar)"/><text class="sub" x="203" y="174" font-size="12">no</text>
+    <rect class="box" x="300" y="245" width="150" height="44" rx="8"/><text x="375" y="272" text-anchor="middle" font-size="13">FAISS knowledge base</text>
+    <rect class="box" x="470" y="245" width="150" height="44" rx="8"/><text x="545" y="272" text-anchor="middle" font-size="13">Live data + breakers</text>
+    <rect class="box" x="640" y="245" width="130" height="44" rx="8"/><text x="705" y="272" text-anchor="middle" font-size="13">Planning engine</text>
+    <line class="ln dash" x1="455" y1="180" x2="390" y2="243" marker-end="url(#ar)"/><text class="sub" x="398" y="212" font-size="12">retrieve</text>
+    <line class="ln dash" x1="520" y1="180" x2="540" y2="243" marker-end="url(#ar)"/><text class="sub" x="536" y="212" font-size="12">fetch</text>
+    <line class="ln dash" x1="575" y1="180" x2="690" y2="243" marker-end="url(#ar)"/><text class="sub" x="640" y="205" font-size="12">compute</text>
+   </svg></div>
+   <figcaption>July 2026: every question paid for three model calls in a row (magenta dots) before the first word of an answer. Section 3 is about removing them.</figcaption>
+  </figure>
+  <div class="quiz">
+   <h3>Check yourself</h3><p class="tally">0 of 3 answered</p>
+   <div class="q"><p>Why does Finnie compute savings projections in Python rather than asking the model?</p><div class="opts">
+    <button class="opt" type="button">The model can't read numbers</button>
+    <button class="opt" type="button" data-ok>Code gives exact, repeatable, testable figures; a model can slip on arithmetic</button>
+    <button class="opt" type="button">It saves a few tokens</button></div>
+    <p class="why">A projection quoted to a user must be right every time. Code can be unit-tested, including the invariant that zero events reproduce the baseline.</p></div>
+   <div class="q"><p>What does RAG add to an agent's prompt?</p><div class="opts">
+    <button class="opt" type="button">The model's whole training data</button>
+    <button class="opt" type="button" data-ok>The knowledge-base chunks closest in meaning to the question</button>
+    <button class="opt" type="button">A list of the other agents</button></div>
+    <p class="why">Retrieval finds the nearest chunks by embedding similarity and places them in the prompt, so the answer rests on your articles, not only on what the model remembers.</p></div>
+   <div class="q"><p>A data provider fails five times in a row. What does its circuit breaker do?</p><div class="opts">
+    <button class="opt" type="button">Retries faster</button>
+    <button class="opt" type="button" data-ok>Stops calling it for a while, then lets one test request through</button>
+    <button class="opt" type="button">Switches Finnie to a different LLM</button></div>
+    <p class="why">An open breaker answers instantly (often from a stale cached value) instead of making every user wait on a dead service. After the recovery timeout, one "half-open" probe decides whether to close it.</p></div>
+  </div>
+ </div>
+</section>
+
+<!-- 2 -->
+<section class="band" id="s2">
+ <div class="wrap">
+  <header class="sh"><span class="wp">2</span><div><p class="when">July 21, 2026</p><h2>Speed and a model upgrade: measure first, then trust no interface</h2></div></header>
+  <div class="cols">
+   <div>
+    <p>The complaint was simple: "the page takes more than 10 seconds." Instead of guessing, the session profiled the startup path, and the culprit was neither the network nor the LLM.</p>
+    <h3>What the profile showed, and what was done</h3>
+    <ol>
+     <li><strong>Warm up at startup, not on the first question.</strong> The embedding library was imported lazily on a user's first chat message. Loading it once when the server boots moved 11 s off the user; a query after warm-up took 0.245 s.</li>
+     <li><strong>Import only what the page needs.</strong> The four tabs' modules (charts, market data) were imported up front even for someone landing on Chat. They became lazy imports.</li>
+     <li><strong>No network at startup.</strong> The embedding model and the FAISS index were baked into the Docker image, with Hugging Face's offline flags set.</li>
+     <li><strong>Run independent calls side by side.</strong> The Market tab fetched 11 sector funds one after another. A thread pool fetched them together: about 1.1 s became 0.21 s in a test with simulated delays.</li>
+    </ol>
+    <h3>The model upgrade that broke two contracts</h3>
+    <p>Moving from Claude Sonnet 4.6 to Sonnet 5 was a one-line config change, and it broke things twice. Sonnet 5 rejects the <code>temperature</code> parameter, so every request would have failed until the client stopped sending it. Then chat crashed with <code>can only concatenate list (not "str") to list</code>: responses now arrived as a <em>list of content blocks</em>, and the code assumed a string.</p>
+    <p>The fix was one shared helper, <code>message_text()</code>, used at all three places that read model output. Looking for the other two places found two hidden bugs: the router would have crashed, and the guardrail would have turned the list into text, failed to parse it, and <strong>refused every question</strong> without an error. Then came tests that fail if the helper is removed.</p>
+   </div>
+   <div class="side">
+    <div class="panel ana"><h4>Analogy: a restaurant kitchen</h4><p>Good kitchens chop onions before the doors open (warm-up), not when the first order arrives. A new model is like a new car of the same make: it drives the same, but the fuel cap moved to the other side. Code that assumed "string" is the driver reaching for the old side.</p></div>
+    <div class="panel dec"><h4>Decision and trade-off</h4><dl><dt>Chosen</dt><dd>A blocking warm-up behind a "Warming up Finnie…" spinner.</dd><dt>Given up</dt><dd>The first visitor to a fresh server waits on the spinner. Section 7 moves this to a background thread.</dd><dt>Asked, not done</dt><dd>A smaller model for the classification steps. Per-call latency only falls; the real risk is accuracy, since a misrouted question costs a whole extra round trip. Measure with routing evals first. (In November, Haiku matched Sonnet on 44 test cases and was 0.45 s faster.)</dd></dl></div>
+   </div>
+  </div>
+  <figure>
+   <div class="panel"><div class="bars">
+    <div class="bar"><span>Import embedding library (pulls in PyTorch)</span><i style="width:100%"></i><span>11.4 s</span></div>
+    <div class="bar"><span>PyTorch pulled in by a LangChain fallback</span><i style="width:33%"></i><span>3.8 s</span></div>
+    <div class="bar"><span>Import all four page modules + graph</span><i style="width:33%"></i><span>3.8 s</span></div>
+    <div class="bar"><span>Load the embedding model</span><i style="width:22%"></i><span>2.5 s</span></div>
+    <div class="bar"><span>A query after warm-up</span><i class="r" style="width:2.1%"></i><span>0.245 s</span></div>
+   </div></div>
+   <figcaption>Where the "10 seconds" went, as profiled on July 21. The largest cost was loading machine-learning libraries on a user's first message.</figcaption>
+  </figure>
+  <div class="quiz">
+   <h3>Check yourself</h3><p class="tally">0 of 3 answered</p>
+   <div class="q"><p>Users say the app is slow. What's the first step?</p><div class="opts">
+    <button class="opt" type="button">Switch to a faster LLM</button>
+    <button class="opt" type="button" data-ok>Profile where the time actually goes</button>
+    <button class="opt" type="button">Add more servers</button></div>
+    <p class="why">Here a faster model would have changed nothing: 11.4 s was a library import. Measuring first points you at the real bottleneck.</p></div>
+   <div class="q"><p>The guardrail bug never crashed. Why was it still serious?</p><div class="opts">
+    <button class="opt" type="button">It made answers longer</button>
+    <button class="opt" type="button" data-ok>It would fail closed and quietly refuse every question</button>
+    <button class="opt" type="button">It leaked the API key</button></div>
+    <p class="why">A safety check that can't parse its verdict refuses, by design. With the new response shape, every question would have looked off-topic, with no error to alert anyone.</p></div>
+   <div class="q"><p>Why add a regression test after the fix?</p><div class="opts">
+    <button class="opt" type="button">To raise the coverage number</button>
+    <button class="opt" type="button" data-ok>So the next change, such as another model upgrade, can't bring the bug back unnoticed</button>
+    <button class="opt" type="button">Because CI requires one test per commit</button></div>
+    <p class="why">The new tests feed list-shaped content to an agent, the router and the guardrail. Each fails if the normaliser is removed from its site.</p></div>
+  </div>
+ </div>
+</section>
+
+<!-- 3 -->
+<section class="band alt" id="s3">
+ <div class="wrap">
+  <header class="sh"><span class="wp">3</span><div><p class="when">September 18 to 29, 2026</p><h2>Find the real bottleneck, then build the fast path</h2></div></header>
+  <div class="cols">
+   <div>
+    <p>The ask was ambitious: use Yugabyte's Meko to replace FAISS, give each Google user their own data space, cut FAQ latency and cache prompts. The exploration reached an uncomfortable answer. Meko is an agent memory layer reached over MCP, not a drop-in vector database, and a remote search takes hundreds of milliseconds where in-process FAISS on a 56 KB knowledge base takes single-digit milliseconds. Swapping would have made FAQs <em>slower</em>.</p>
+    <p>More importantly, the vector lookup was never the slow part. <strong>Every question paid for three model calls in a row.</strong> A market comparison followed (Postgres with pgvector, Yugabyte, Redis), the recommendation was boring on purpose: Postgres with pgvector, one system of record for chunks, cache, profiles and chat threads. That became a design doc with six phases. Phases 1 to 5 shipped in about two weeks; Phase 6 (curating knowledge in Meko) was put on hold as the lowest value, and half of it wasn't buildable because the tools can't list or export documents.</p>
+    <h3>Phase 1: the fast path</h3>
+    <ul>
+     <li><strong>One classifier instead of two.</strong> Guardrail and router merged into one structured-output call returning <code>{on_topic, agent, needs_macro, reason}</code>. Same safety: a blocklist check with no model call, and any error or malformed verdict means refuse.</li>
+     <li><strong>A semantic FAQ cache before everything.</strong> Exact match first, then cosine similarity of embeddings at 0.92 or above. A hit means zero model calls. In the first live run, "What's a P/E ratio?" matched "What is a P/E ratio?" at 0.9955; hits took 0.1 ms (exact) and about 8 ms (semantic).</li>
+     <li><strong>Only safe answers are cached:</strong> Q&amp;A and tax only, no live data, not needing macro figures, and stamped with the knowledge-base version and tax year so an article edit or a new year retires them.</li>
+     <li><strong>Behind flags.</strong> Both changes sit behind config flags, and the old graph is still built and tested. Rollback is a config edit, not a code revert.</li>
+    </ul>
+   </div>
+   <div class="side">
+    <div class="panel ana"><h4>Analogy: the reference librarian</h4><p>She keeps index cards for common questions. If your question means the same as a card, even in other words, she reads you the card instead of researching. Each card carries "valid for this edition only". Fail open and fail closed: if the shortcut through the park is locked, you take the road (a cache error is just a miss); if the bouncer can't check your ID, you don't get in (a guardrail error is a refusal).</p></div>
+    <div class="panel dec"><h4>Decision and trade-off</h4><dl><dt>Chosen</dt><dd>A 0.92 similarity threshold.</dd><dt>Given up</dt><dd>Some real paraphrases miss: "Explain the price to earnings multiple" fell below it. Precision over recall: a wrong cached answer is worse than a slower right one.</dd><dt>Flagged</dt><dd>The merged classifier's routing accuracy was unmeasured at merge. In November it turned out the routing evals had been scoring the old router (PR #31).</dd></dl></div>
+   </div>
+  </div>
+  <figure>
+   <div class="dgbox"><svg class="dg" viewBox="0 0 780 270" role="img" aria-label="September pipeline: FAQ cache first; a hit answers with no model call; a miss goes through hydrate, one classifier call and the agent, then a cache write">
+    <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+    <rect class="box" x="10" y="140" width="90" height="46" rx="8"/><text x="55" y="168" text-anchor="middle" font-size="14" font-weight="800">Question</text>
+    <rect class="box hot" x="130" y="140" width="110" height="46" rx="8"/><text x="185" y="168" text-anchor="middle" font-size="14" font-weight="800">FAQ cache</text>
+    <rect class="box" x="280" y="140" width="100" height="46" rx="8"/><text x="330" y="162" text-anchor="middle" font-size="14" font-weight="800">Hydrate</text><text class="sub" x="330" y="178" text-anchor="middle" font-size="11">saved profile</text>
+    <rect class="box" x="410" y="140" width="100" height="46" rx="8"/><text x="460" y="168" text-anchor="middle" font-size="14" font-weight="800">Classify</text><circle class="dot" cx="506" cy="144" r="6"/>
+    <rect class="box" x="540" y="140" width="100" height="46" rx="8"/><text x="590" y="168" text-anchor="middle" font-size="14" font-weight="800">Agent</text><circle class="dot" cx="636" cy="144" r="6"/>
+    <rect class="box" x="670" y="140" width="100" height="46" rx="8"/><text x="720" y="162" text-anchor="middle" font-size="14" font-weight="800">Cache write</text><text class="sub" x="720" y="178" text-anchor="middle" font-size="11">safe answers only</text>
+    <rect class="box" x="540" y="22" width="130" height="46" rx="8"/><text x="605" y="50" text-anchor="middle" font-size="14" font-weight="800">Answer</text>
+    <line class="ln" x1="100" y1="163" x2="128" y2="163" marker-end="url(#ar2)"/>
+    <line class="ln" x1="240" y1="163" x2="278" y2="163" marker-end="url(#ar2)"/><text class="sub" x="246" y="155" font-size="12">miss</text>
+    <line class="ln" x1="380" y1="163" x2="408" y2="163" marker-end="url(#ar2)"/>
+    <line class="ln" x1="510" y1="163" x2="538" y2="163" marker-end="url(#ar2)"/>
+    <line class="ln" x1="640" y1="163" x2="668" y2="163" marker-end="url(#ar2)"/>
+    <line class="ln" x1="590" y1="140" x2="590" y2="70" marker-end="url(#ar2)"/>
+    <polyline class="ln hot" points="185,140 185,45 538,45" marker-end="url(#ar2)" style="stroke:var(--route)"/>
+    <text x="200" y="36" font-size="12" font-weight="800">hit: 0 model calls, about 8 ms</text>
+    <polyline class="ln dash" points="720,186 720,240 185,240 185,188" marker-end="url(#ar2)"/>
+    <text class="sub" x="452" y="258" text-anchor="middle" font-size="12">stores Q&amp;A and tax answers with no live data, stamped with knowledge-base version and tax year</text>
+   </svg></div>
+   <figcaption>After Phase 1: a repeat question ends at the cache; anything else makes two model calls instead of three. An off-topic verdict at Classify ends in a refusal (not drawn).</figcaption>
+  </figure>
+  <div class="quiz">
+   <h3>Check yourself</h3><p class="tally">0 of 3 answered</p>
+   <div class="q"><p>Why would replacing FAISS with a remote vector service have slowed FAQ answers?</p><div class="opts">
+    <button class="opt" type="button">FAISS answers are less accurate</button>
+    <button class="opt" type="button" data-ok>A network call replaces an in-process lookup, and the lookup was never the bottleneck</button>
+    <button class="opt" type="button">Remote services can't store embeddings</button></div>
+    <p class="why">The time went into three serial model calls. Optimising the part that took milliseconds would have added latency and left the real cost untouched.</p></div>
+   <div class="q"><p>The FAQ cache throws an error. What should the turn do?</p><div class="opts">
+    <button class="opt" type="button">Refuse the question to be safe</button>
+    <button class="opt" type="button" data-ok>Treat it as a miss and answer normally</button>
+    <button class="opt" type="button">Retry until the cache responds</button></div>
+    <p class="why">A cache is a shortcut, so it fails open. The guardrail is a safety gate, so it fails closed. Matching the failure mode to the job is a core design habit.</p></div>
+   <div class="q"><p>Why is an answer that used live market prices never cached?</p><div class="opts">
+    <button class="opt" type="button">It's too long</button>
+    <button class="opt" type="button" data-ok>It goes stale: the next person would get yesterday's prices</button>
+    <button class="opt" type="button">Market agents don't stream</button></div>
+    <p class="why">Only timeless knowledge answers are reusable. Later rules added more exclusions: answers that used personal memories, voice answers and answers about a named company.</p></div>
+  </div>
+ </div>
+</section>
+
+<!-- 4 -->
+<section class="band" id="s4">
+ <div class="wrap">
+  <header class="sh"><span class="wp">4</span><div><p class="when">September 29, 2026</p><h2>Prompt caching: put what never changes first</h2></div></header>
+  <div class="cols">
+   <div>
+    <h3>Basics</h3>
+    <p>Every request resends the system prompt: instructions, rules, reference tables. Anthropic's prompt caching stores the processed start of a prompt; a later request that begins with exactly the same bytes reads it at about a tenth of the normal input price (writing it costs 1.25×). Matching is by <strong>prefix</strong>: change one byte early on and everything after it is a miss.</p>
+    <h3>How Finnie's prompt was split</h3>
+    <ol>
+     <li><strong>Shared block:</strong> the core rules plus a digest of the knowledge base, byte-identical for every agent, so one cache entry serves them all (2,925 tokens).</li>
+     <li><strong>Role block:</strong> the agent's name, instructions and fixed reference data such as tax tables.</li>
+     <li><strong>Context for this request:</strong> profile, retrieved passages, live data. Never cached.</li>
+    </ol>
+    <p>The proof came from the API's usage fields: the Portfolio agent's first-ever call read 2,927 tokens from a cache entry the Finance agent had written. Two more details: Claude Sonnet 5 won't cache a prefix under 1,024 tokens, so the shared block was sized to clear that alone, and a <code>prompt_cache_inactive</code> warning fires if a call neither reads nor writes the cache.</p>
+    <p>Two bonuses arrived with the refactor. Prompts became message objects instead of a template, which ended a class of bugs where braces in retrieved text broke formatting. The shared rules gained a line telling agents to treat headlines and filings as reference material, not instructions: a first defence against prompt injection.</p>
+   </div>
+   <div class="side">
+    <div class="panel ana"><h4>Analogy: printed letterhead</h4><p>The print shop makes the letterhead plate once, and you only write the letter by hand. Put today's date into the letterhead design and the shop makes a new plate every morning. Nothing goes wrong on the page, the bill just quietly grows.</p></div>
+    <div class="panel dec"><h4>Decision and trade-off</h4><dl><dt>Rule</dt><dd>Never put per-request data (a date, a user id, the question) in blocks 1 or 2.</dd><dt>Why it's a rule</dt><dd>Breaking it raises no error. Every request simply becomes a cache write at 1.25× instead of a read at 0.1×.</dd><dt>How it's guarded</dt><dd>A test checks the cached blocks don't change between requests, and a live eval confirms the second request reads the cache.</dd></dl></div>
+   </div>
+  </div>
+  <figure>
+   <div class="blocks">
+    <div class="req panel"><h5>First request (Finance agent)</h5>
+     <div class="blk b1">1. Shared rules + knowledge digest<small>written to cache (1.25×)</small></div>
+     <div class="blk b2">2. Finance role + reference data<small>written to cache (1.25×)</small></div>
+     <div class="blk b3">3. Your profile, passages, live data<small>full price, never cached</small></div></div>
+    <div class="req panel"><h5>Next request (Portfolio agent)</h5>
+     <div class="blk b1">1. Shared rules + knowledge digest<small>read from cache (0.1×)</small></div>
+     <div class="blk b2">2. Portfolio role + reference data<small>written once for this agent</small></div>
+     <div class="blk b3">3. Your profile, holdings, live prices<small>full price, never cached</small></div></div>
+   </div>
+   <figcaption>Most stable first, most changeable last. Because block 1 is identical for every agent, a conversation that moves between agents keeps hitting the same entry.</figcaption>
+  </figure>
+  <div class="quiz">
+   <h3>Check yourself</h3><p class="tally">0 of 3 answered</p>
+   <div class="q"><p>You add "Today is 2026-09-29" at the top of block 1. What happens?</p><div class="opts">
+    <button class="opt" type="button">Requests fail with an error</button>
+    <button class="opt" type="button" data-ok>Everything still works, but each day's requests rewrite the cache instead of reading it, at higher cost</button>
+    <button class="opt" type="button">The model ignores the date</button></div>
+    <p class="why">Silent cost bugs are the dangerous kind. That's why the rule lives in CLAUDE.md and the caching check runs after any change to prompt assembly.</p></div>
+   <div class="q"><p>Why make block 1 byte-identical across all agents?</p><div class="opts">
+    <button class="opt" type="button">It's shorter</button>
+    <button class="opt" type="button" data-ok>One cache entry then serves every agent, which matters for a low-traffic app</button>
+    <button class="opt" type="button">Agents need the same personality</button></div>
+    <p class="why">A cache entry lives a few minutes. With little traffic, per-agent prefixes would expire unused; one shared prefix gets reused across the agents a single chat visits.</p></div>
+   <div class="q"><p>How do you know prompt caching is actually working?</p><div class="opts">
+    <button class="opt" type="button">Answers get faster</button>
+    <button class="opt" type="button" data-ok>The response's usage fields show cache-read tokens</button>
+    <button class="opt" type="button">The bill arrives lower next month</button></div>
+    <p class="why">Speed varies for many reasons. The usage fields are the only direct evidence, so a live eval checks them.</p></div>
+  </div>
+ </div>
+</section>
+
+<!-- 5 -->
+<section class="band alt" id="s5">
+ <div class="wrap">
+  <header class="sh"><span class="wp">5</span><div><p class="when">September 29 to 30, 2026</p><h2>Remembering users without mixing them up</h2></div></header>
+  <div class="cols">
+   <div>
+    <p>Until Phase 3, a user's profile and holdings lived in the browser session; a refresh lost them. Phase 3 stored them in Postgres through LangGraph's checkpointer (chat threads) and store (user data). Phase 5 added memory: facts users state in chat, recalled weeks later.</p>
+    <h3>Persistence: identity is decided by the server</h3>
+    <ul>
+     <li><code>user_id</code> is <code>g-</code> plus the Google account's id, recomputed from the sign-in on every call. Nothing the page sends can choose it.</li>
+     <li>All user data goes through <code>UserData(user_id)</code>, which is bound to one user and has no way to address another.</li>
+     <li>Thread ids start with their owner's id, and loading, running or deleting a thread with another prefix is refused.</li>
+     <li>Isolation is enforced in the app, not by Postgres row-level security, because LangGraph owns the queries and offers no per-request hook. A cross-user leakage test suite runs on real Postgres to make up for it.</li>
+     <li>On a saved thread, every state field carries into the next turn unless reset, so each turn starts from the model's defaults (<code>turn_state_reset()</code>).</li>
+    </ul>
+    <h3>Memory: careful about what gets written</h3>
+    <ul>
+     <li>Extraction runs in a background thread after the answer is shown, and skips the model unless the message has a first-person word ("I", "my").</li>
+     <li>The model returns facts with a category and a confidence; only confident ones are kept. "Is 34" later became one fact, "Is 35", not two.</li>
+     <li>A code filter, <code>is_sensitive()</code>, drops account- or card-like digit runs, emails and passwords <em>after</em> the model, whatever the prompt said.</li>
+     <li>Recall puts the most relevant memories in the per-request block. In a brand-new session Finnie said "especially relevant given the house deposit goal you mentioned targeting 2028".</li>
+    </ul>
+   </div>
+   <div class="side">
+    <div class="panel ana"><h4>Analogy: hotel key cards</h4><p>The front desk makes your card from your ID, and the card opens one room. You can't tell the lift "take me to 512" and get in. Memory is a discreet assistant's notebook: it notes only what you said about yourself, shreds your card number even if you read it out, and lets you tear out any page.</p></div>
+    <div class="panel dec"><h4>Decision and trade-off</h4><dl><dt>Chosen</dt><dd>App-level isolation plus a leakage test suite.</dd><dt>Given up</dt><dd>The database-enforced guarantee of row-level security.</dd><dt>Privacy rule</dt><dd>An answer that used someone's memories never enters the FAQ cache, because that cache is shared by every user.</dd><dt>A lesson from November</dt><dd>A default profile value shown as fact ("investment horizon: long") made the model tell an empty user "since you're young". Unset fields are now shown as not set.</dd></dl></div>
+   </div>
+  </div>
+  <figure>
+   <div class="panel">
+    <p style="font-weight:800;margin-bottom:8px">Writing a memory</p>
+    <div class="flow"><span>Chat turn answered</span><b>→</b><span>First-person words? If not, stop</span><b>→</b><span class="k">Model extracts facts + confidence</span><b>→</b><span>Keep confident ones</span><b>→</b><span class="k">Code drops sensitive items</span><b>→</b><span>Replace near-duplicate, save</span></div>
+    <p style="font-weight:800;margin:16px 0 8px">Using it later</p>
+    <div class="flow"><span>New question</span><b>→</b><span>Find most relevant memories + newest goals</span><b>→</b><span class="k">Per-request block only</span><b>→</b><span>Answer (never stored in the shared cache)</span></div>
+   </div>
+   <figcaption>The model proposes, code disposes: the steps outlined in magenta are where a model's judgement is checked by deterministic rules.</figcaption>
+  </figure>
+  <div class="quiz">
+   <h3>Check yourself</h3><p class="tally">0 of 3 answered</p>
+   <div class="q"><p>Where must <code>user_id</code> come from?</p><div class="opts">
+    <button class="opt" type="button">A hidden field on the page</button>
+    <button class="opt" type="button" data-ok>The server-side sign-in identity, recomputed on every call</button>
+    <button class="opt" type="button">The thread id the browser sends</button></div>
+    <p class="why">Anything the browser sends can be edited. The voice feature later follows the same rule: the call token is minted by the server from the signed-in identity.</p></div>
+   <div class="q"><p>Why can an answer that used memories never go into the FAQ cache?</p><div class="opts">
+    <button class="opt" type="button">Memories make answers too long</button>
+    <button class="opt" type="button" data-ok>The cache is shared, so another user could be served your personal details</button>
+    <button class="opt" type="button">Memories expire</button></div>
+    <p class="why">A shared cache plus personal context is a classic data leak. The write rule refuses it explicitly.</p></div>
+   <div class="q"><p>The prompt already says "don't save account numbers". Why also filter in code?</p><div class="opts">
+    <button class="opt" type="button">Code is faster</button>
+    <button class="opt" type="button" data-ok>Models usually follow instructions, but a safety rule needs a guarantee</button>
+    <button class="opt" type="button">The prompt is too long to include it</button></div>
+    <p class="why">A deterministic backstop turns "usually" into "always". Voice later extended it to digits spoken as words ("four five one two…").</p></div>
+  </div>
+ </div>
+</section>
+
+<!-- 6 -->
+<section class="band" id="s6">
+ <div class="wrap">
+  <header class="sh"><span class="wp">6</span><div><p class="when">September 30, 2026</p><h2>Hybrid search: meaning and exact words, fused</h2></div></header>
+  <div class="cols">
+   <div>
+    <h3>Basics</h3>
+    <p>Embedding search finds meaning, but it can miss short exact terms: RSI, FIRE, Sharpe ratio. Keyword search finds exact words but misses paraphrases. Phase 4 moved the knowledge base into Postgres with pgvector and ran <strong>both</strong>, then merged the two ranked lists with <em>reciprocal rank fusion</em> (RRF): each list gives a document 1 ÷ (60 + its rank), and the sums decide the final order.</p>
+    <div class="scroll"><table>
+     <thead><tr><th>20 real retrieval cases</th><th class="n">FAISS</th><th class="n">pgvector hybrid</th></tr></thead>
+     <tbody><tr><td>Right passage anywhere in the top 5</td><td class="n">20/20</td><td class="n">20/20</td></tr>
+     <tr><td>Right passage ranked first</td><td class="n">16</td><td class="n">18</td></tr>
+     <tr><td>MRR@5 (out of 1.0)</td><td class="n">0.867</td><td class="n">0.950</td></tr></tbody></table></div>
+    <p><strong>MRR</strong> (mean reciprocal rank) scores 1 when the right passage is first, ½ when second, ⅓ when third, then averages. Four queries ranked better and none worse; they were the acronym questions, where exact words help.</p>
+    <h3>Decisions inside the phase</h3>
+    <ul>
+     <li><strong>Exact search, no approximate index.</strong> At tens to thousands of chunks, checking every row takes under a millisecond with perfect recall. An HNSW index adds recall loss under filters; add one past about 10,000 rows, and measure.</li>
+     <li><strong>Keywords joined with OR.</strong> Postgres's default query needs every word, so natural questions matched almost nothing.</li>
+     <li><strong>Sync, don't rebuild.</strong> At startup only new or edited chunks are re-embedded (an unchanged sync took 2 ms), deleted articles are removed, rows from other sources are never touched, and a database lock stops two servers racing.</li>
+     <li><strong>FAISS stays</strong> as the fallback without a database, and both build chunks with the same code, so the comparison above is like for like.</li>
+    </ul>
+   </div>
+   <div class="side">
+    <div class="panel ana"><h4>Analogy: two detectives</h4><p>One works from descriptions ("someone who fits this"), the other checks exact names on a list. Each ranks suspects; whoever sits near the top of both lists rises to the top. And for 20 books on one shelf you just look at every spine. A card catalogue only pays off in a big library.</p></div>
+    <div class="panel dec"><h4>Decision and trade-off</h4><dl><dt>Chosen</dt><dd>Postgres for everything: chunks, FAQ cache, users, threads.</dd><dt>Given up</dt><dd>The raw speed of an in-memory store like Redis for the cache, and a little latency against in-process FAISS.</dd><dt>Gained</dt><dd>One system to back up, secure and reason about, shared by every server instance.</dd></dl></div>
+   </div>
+  </div>
+  <figure>
+   <div class="dgbox"><svg class="dg" viewBox="0 0 780 250" role="img" aria-label="Reciprocal rank fusion: the passage ranked second by meaning and first by keywords ends first overall">
+    <text x="20" y="26" font-size="14" font-weight="800">Meaning (embeddings)</text>
+    <text x="290" y="26" font-size="14" font-weight="800">Keywords (full text)</text>
+    <text x="560" y="26" font-size="14" font-weight="800">Fused with RRF</text>
+    <g font-size="13">
+     <rect class="box" x="20" y="40" width="210" height="34" rx="6"/><text x="32" y="62">1  Momentum investing</text>
+     <rect class="box hot" x="20" y="84" width="210" height="34" rx="6"/><text x="32" y="106">2  RSI and MACD</text>
+     <rect class="box" x="20" y="128" width="210" height="34" rx="6"/><text x="32" y="150">3  Market volatility</text>
+     <rect class="box hot" x="290" y="40" width="210" height="34" rx="6"/><text x="302" y="62">1  RSI and MACD</text>
+     <rect class="box" x="290" y="84" width="210" height="34" rx="6"/><text x="302" y="106">2  Chart patterns</text>
+     <rect class="box hot" x="560" y="40" width="200" height="34" rx="6"/><text x="572" y="62">RSI and MACD   0.0325</text>
+     <rect class="box" x="560" y="84" width="200" height="34" rx="6"/><text x="572" y="106">Momentum   0.0164</text>
+     <rect class="box" x="560" y="128" width="200" height="34" rx="6"/><text x="572" y="150">Chart patterns   0.0161</text>
+     <rect class="box" x="560" y="172" width="200" height="34" rx="6"/><text x="572" y="194">Volatility   0.0159</text>
+    </g>
+    <path class="ln" d="M230,101 C260,101 260,57 288,57" style="stroke:var(--route)"/>
+    <path class="ln" d="M500,57 L558,57" style="stroke:var(--route)"/>
+    <text class="sub" x="20" y="236" font-size="12">Query "What is RSI?" (illustrative passages). RSI: 1/(60+2) + 1/(60+1) = 0.0325; Momentum appears in one list only: 1/(60+1) = 0.0164.</text>
+   </svg></div>
+   <figcaption>A passage that is decent in both lists beats one that is top in only one. That is why acronym questions improved.</figcaption>
+  </figure>
+  <div class="quiz">
+   <h3>Check yourself</h3><p class="tally">0 of 3 answered</p>
+   <div class="q"><p>Which questions improved most with hybrid search?</p><div class="opts">
+    <button class="opt" type="button">Long, chatty questions</button>
+    <button class="opt" type="button" data-ok>Short exact terms and acronyms like RSI, FIRE and Sharpe ratio</button>
+    <button class="opt" type="button">Questions about live prices</button></div>
+    <p class="why">Embeddings blur short rare tokens; keyword search nails them. Fusion keeps the strengths of both.</p></div>
+   <div class="q"><p>Why exact search instead of an approximate (HNSW) index?</p><div class="opts">
+    <button class="opt" type="button">pgvector doesn't support HNSW</button>
+    <button class="opt" type="button" data-ok>With a small corpus, exact search is already fast and never misses</button>
+    <button class="opt" type="button">HNSW costs money</button></div>
+    <p class="why">Approximate indexes trade recall for speed at scale. With 20 chunks there's no speed to win, only recall to lose. Revisit past about 10,000 rows.</p></div>
+   <div class="q"><p>Over two queries the right passage ranks 2nd, then 1st. What's the MRR?</p><div class="opts">
+    <button class="opt" type="button">1.5</button>
+    <button class="opt" type="button" data-ok>0.75</button>
+    <button class="opt" type="button">0.5</button></div>
+    <p class="why">Reciprocal ranks are ½ and 1; their average is 0.75.</p></div>
+  </div>
+ </div>
+</section>
+
+<!-- 7 -->
+<section class="band alt" id="s7">
+ <div class="wrap">
+  <header class="sh"><span class="wp">7</span><div><p class="when">September 30 to October 3, 2026</p><h2>Shipping to real people: the oven was switched off between customers</h2></div></header>
+  <div class="cols">
+   <div>
+    <p>With real users came real complaints: the live site "takes forever", phones couldn't reach three of the four tabs, and friends couldn't sign in.</p>
+    <h3>Cold starts, round one</h3>
+    <p>Logs of a cold start showed about 9 s to boot the container, about 60 s of blank screen before the sign-in page, then about 50 s of "Warming up Finnie…". The sign-in page needs none of the AI libraries, so it now imports nothing heavy, and the warm-up runs in a background thread from container boot, overlapping with the user signing in.</p>
+    <h3>Cold starts, round two</h3>
+    <p>Three days later it was still slow. The warm-up logs told a strange story: the same work took 255 s on one start and 4,650 s on another. Same work, 2 to 77 minutes: it was <strong>waiting for CPU</strong>. With request-based billing, Cloud Run throttles an instance's CPU whenever it isn't handling a request. Streamlit opened its port at once, so the instance looked ready, and its CPU was cut while the warm-up was still running.</p>
+    <ul>
+     <li><strong>No CPU throttling</strong> on the service: warm-up fell to 103 s.</li>
+     <li><strong>Warm before serving:</strong> the port stays closed until warm-up finishes, so the startup probe only sends traffic to a warm instance.</li>
+     <li><strong>A slimmer image:</strong> the CPU-only build of PyTorch dropped about 2.5 GB of unused GPU libraries (3.76 GB down to 1.2 GB), and the build fails if they come back.</li>
+     <li><strong>A slimmer tracing package:</strong> importing the full Phoenix package loaded a whole server (about 49 s in production); the client-only package takes 0.26 s.</li>
+    </ul>
+    <h3>Three smaller lessons</h3>
+    <ul>
+     <li><strong>Phones:</strong> the theme's CSS hid the header, and with it the only button that opens the sidebar. A sticky tab bar below 768 px fixed it. Local Streamlit 1.45 and the image's 1.64 later disagreed, so the version was capped.</li>
+     <li><strong>A security trap:</strong> Streamlit serves every file in a <code>pages/</code> folder as its own page, and those pages skip the sign-in gate. The folder became <code>views/</code>.</li>
+     <li><strong>Two sign-in gates:</strong> the app's email allowlist and Google's consent screen in Testing mode. Opening up means anyone with a Google account spends your API budget, so the advice was an allowlist or a spending limit first.</li>
+    </ul>
+   </div>
+   <div class="side">
+    <div class="panel ana"><h4>Analogy: a bakery</h4><p>Imagine the power to the oven is cut whenever no customer is in the shop. The bread never finishes baking until someone walks in, and then they wait. Warm-before-serve means you don't flip the sign to Open until the bread is out.</p></div>
+    <div class="panel dec"><h4>Decision and trade-off</h4><dl><dt>Chosen</dt><dd>One always-on instance with CPU never throttled.</dd><dt>Given up</dt><dd>Money: it's billed at the full rate around the clock (estimated at $60 to $120 a month).</dd><dt>Memory, not speed</dt><dd>Peak use was about 1.4 GiB of the 8 GiB paid for, so 4 GiB was set. More memory doesn't make Cloud Run faster; it only prevents out-of-memory restarts.</dd><dt>A mobile app later?</dt><dd>Streamlit has no API, so any native app first needs an HTTP API. Plain web wrappers are usually rejected by Apple.</dd></dl></div>
+   </div>
+  </div>
+  <figure>
+   <div class="panel"><div class="bars">
+    <div class="bar"><span>Sep 30, throttled</span><i style="width:100%"></i><span>4,650 s</span></div>
+    <div class="bar"><span>Oct 1, throttled</span><i style="width:97.2%"></i><span>4,522 s</span></div>
+    <div class="bar"><span>Oct 2, throttled</span><i style="width:43.3%"></i><span>2,013 s</span></div>
+    <div class="bar"><span>Oct 3 morning, throttled</span><i style="width:42.5%"></i><span>1,977 s</span></div>
+    <div class="bar"><span>Oct 3 evening, throttled</span><i style="width:5.5%"></i><span>255 s</span></div>
+    <div class="bar"><span>CPU throttling off</span><i class="s" style="width:2.2%"></i><span>103 s</span></div>
+    <div class="bar"><span>+ warm before serve, slim image</span><i class="r" style="width:0.8%"></i><span>37.1 s</span></div>
+   </div></div>
+   <figcaption>Warm-up time per instance start, from Cloud Run logs. The wild spread was the clue that the work wasn't slow; it was starved.</figcaption>
+  </figure>
+  <div class="quiz">
+   <h3>Check yourself</h3><p class="tally">0 of 3 answered</p>
+   <div class="q"><p>Why did identical warm-ups take anywhere from 4 to 77 minutes?</p><div class="opts">
+    <button class="opt" type="button">The model download was slow</button>
+    <button class="opt" type="button" data-ok>Its CPU was throttled once the instance looked ready, so it waited for CPU</button>
+    <button class="opt" type="button">Postgres was overloaded</button></div>
+    <p class="why">Large variance on identical work points to waiting, not working. The billing mode only gave CPU during requests.</p></div>
+   <div class="q"><p>What does keeping the port closed until warm-up finishes achieve?</p><div class="opts">
+    <button class="opt" type="button">It hides errors from users</button>
+    <button class="opt" type="button" data-ok>The startup probe only passes, and traffic only arrives, once the instance is warm</button>
+    <button class="opt" type="button">It reduces the bill</button></div>
+    <p class="why">Cloud Run's TCP startup probe treats an open port as ready. Opening it late makes "ready" mean what users need it to mean.</p></div>
+   <div class="q"><p>Will raising Cloud Run memory from 4 to 8 GiB make Finnie faster?</p><div class="opts">
+    <button class="opt" type="button">Yes, more memory is always faster</button>
+    <button class="opt" type="button" data-ok>No: CPU is set separately; memory only needs headroom above the peak</button>
+    <button class="opt" type="button">Only for voice calls</button></div>
+    <p class="why">At about 1.4 GiB peak, 4 GiB gave roughly three times headroom and halved the memory part of the bill.</p></div>
+  </div>
+ </div>
+</section>
+
+<!-- 8 -->
+<section class="band" id="s8">
+ <div class="wrap">
+  <header class="sh"><span class="wp">8</span><div><p class="when">November 5 to 10, 2026</p><h2>Designing a voice agent: same newsroom, different format</h2></div></header>
+  <div class="cols">
+   <div>
+    <p>Before any architecture, the first question was which uses suit voice at all. Q&amp;A, tax, goal coaching, news and "how's the market" fit well. Stock questions needed company names turned into tickers (a transcript says "Apple", never AAPL). Bulk holdings entry and charts stay on screen.</p>
+    <h3>Vendors, and one tool not needed</h3>
+    <p>Deepgram for speech-to-text, ElevenLabs for speech, and LiveKit Agents as the framework all fit the stack. Speaker separation with pyannote was questioned and dropped: a call has one speaker, and LiveKit already gives each participant their own audio track. Not building what you don't need is a decision too.</p>
+    <h3>The architecture decisions</h3>
+    <ul>
+     <li><strong>A separate worker that runs the same graph in-process.</strong> Streamlit has no API, and adding one is new attack surface. Running the graph inside the worker reuses the caches, guardrails and per-user isolation as they are.</li>
+     <li><strong>Identity from the token.</strong> The web app mints a short-lived LiveKit token after Google sign-in; the worker re-checks the flag and allowlist each time a call joins.</li>
+     <li><strong>A <code>channel</code> field</strong> ("voice" or text by default) asks for short spoken answers without changing anything for chat.</li>
+     <li><strong>Each call gets its own thread.</strong> LangGraph doesn't lock a thread. If a voice turn and a text turn overlap, both start from the same saved state and the later write hides the other turn, with no error.</li>
+     <li><strong>Connection maths.</strong> LiveKit runs each call in its own process. A pool of 10 database connections per process times 20 calls is 200, so voice processes get 2.</li>
+     <li><strong>Tone fixed calm and neutral.</strong> "Great news, Apple's up 5%!" sounds like a recommendation; an alarmed tone can push a panic sale.</li>
+     <li><strong>No preemptive generation.</strong> Starting an answer before the user finishes leaves traces if the guess is thrown away: half a question in history, a cached answer to half a question, memories from half a sentence. Only read-only work (classify, load data, prefetch) may start early.</li>
+    </ul>
+    <p>Then a <strong>spike</strong>: a minimal end-to-end build to measure before committing. It found its first bug at once: LiveKit kills a process that isn't ready in 10 s, and loading the models took 20.</p>
+   </div>
+   <div class="side">
+    <div class="panel ana"><h4>Analogy: one newsroom, two outlets</h4><p>The newspaper (chat) and the radio bulletin (voice) share reporters and fact-checkers (the graph). Radio needs short sentences, no tables and a calm voice. A shared thread is two people writing in one notebook at the same moment: one tears out the other's page without noticing.</p></div>
+    <div class="panel dec"><h4>Decision and trade-off</h4><dl><dt>Chosen</dt><dd>A new thread per call; continuity across calls comes from memories.</dd><dt>Given up</dt><dd>"What did I just type in chat?" doesn't work on a call.</dd><dt>Chosen</dt><dd>One spoken line at call start, plus "This isn't a recommendation to buy or sell" before answers about specific securities.</dd><dt>Kept</dt><dd>The full written disclaimer on every answer on screen.</dd></dl></div>
+   </div>
+  </div>
+  <figure>
+   <div class="dgbox"><svg class="dg" viewBox="0 0 780 300" role="img" aria-label="Voice architecture: browser to LiveKit Cloud to a voice worker that runs Deepgram, the Finnie graph and ElevenLabs; the web app mints the token; both share Cloud SQL">
+    <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+    <rect class="box" x="10" y="45" width="140" height="60" rx="8"/><text x="80" y="72" text-anchor="middle" font-size="14" font-weight="800">Browser</text><text class="sub" x="80" y="90" text-anchor="middle" font-size="12">Talk button</text>
+    <rect class="box" x="10" y="205" width="140" height="60" rx="8"/><text x="80" y="232" text-anchor="middle" font-size="14" font-weight="800">Web app</text><text class="sub" x="80" y="250" text-anchor="middle" font-size="12">mints call token</text>
+    <line class="ln" x1="80" y1="205" x2="80" y2="107" marker-end="url(#ar3)"/><text class="sub" x="88" y="160" font-size="12">token after sign-in</text>
+    <rect class="box" x="210" y="45" width="130" height="60" rx="8"/><text x="275" y="72" text-anchor="middle" font-size="14" font-weight="800">LiveKit Cloud</text><text class="sub" x="275" y="90" text-anchor="middle" font-size="12">media server</text>
+    <line class="ln" x1="152" y1="75" x2="208" y2="75" marker-start="url(#ar3)" marker-end="url(#ar3)"/><text class="sub" x="180" y="38" text-anchor="middle" font-size="12">audio</text>
+    <rect x="390" y="18" width="380" height="160" rx="10" fill="none" stroke="var(--route)" stroke-width="2"/>
+    <text x="580" y="42" text-anchor="middle" font-size="14" font-weight="800">Voice worker (one process per call)</text>
+    <rect class="box" x="405" y="80" width="105" height="58" rx="8"/><text x="457" y="105" text-anchor="middle" font-size="13" font-weight="800">Deepgram</text><text class="sub" x="457" y="123" text-anchor="middle" font-size="11">speech → text</text>
+    <rect class="box hot" x="530" y="80" width="105" height="58" rx="8"/><text x="582" y="105" text-anchor="middle" font-size="13" font-weight="800">Finnie graph</text><text class="sub" x="582" y="123" text-anchor="middle" font-size="11">same as chat</text>
+    <rect class="box" x="655" y="80" width="105" height="58" rx="8"/><text x="707" y="105" text-anchor="middle" font-size="13" font-weight="800">ElevenLabs</text><text class="sub" x="707" y="123" text-anchor="middle" font-size="11">text → speech</text>
+    <line class="ln" x1="510" y1="109" x2="528" y2="109" marker-end="url(#ar3)"/>
+    <line class="ln" x1="635" y1="109" x2="653" y2="109" marker-end="url(#ar3)"/>
+    <line class="ln" x1="342" y1="75" x2="388" y2="75" marker-start="url(#ar3)" marker-end="url(#ar3)"/><text class="sub" x="365" y="66" text-anchor="middle" font-size="11">call</text>
+    <rect class="box" x="390" y="220" width="380" height="50" rx="8"/><text x="580" y="250" text-anchor="middle" font-size="13" font-weight="800">Cloud SQL: threads, user data, memories, caches</text>
+    <line class="ln" x1="150" y1="240" x2="388" y2="245" marker-end="url(#ar3)"/>
+    <line class="ln" x1="582" y1="138" x2="582" y2="218" marker-end="url(#ar3)"/><text class="sub" x="590" y="190" font-size="12">own thread per call</text>
+   </svg></div>
+   <figcaption>Voice adds a worker that hosts the same graph the chat page uses. Identity flows from Google sign-in to the token to the worker; nothing the browser claims is trusted.</figcaption>
+  </figure>
+  <div class="quiz">
+   <h3>Check yourself</h3><p class="tally">0 of 3 answered</p>
+   <div class="q"><p>Why does the worker run the graph in-process instead of calling the web app?</p><div class="opts">
+    <button class="opt" type="button">Python is faster than HTTP</button>
+    <button class="opt" type="button" data-ok>The web app has no API, a new one is new attack surface, and in-process reuses every safeguard</button>
+    <button class="opt" type="button">LiveKit requires it</button></div>
+    <p class="why">Reusing the graph means routing, guardrails, caching and isolation behave exactly as in chat, and their tests already cover voice turns.</p></div>
+   <div class="q"><p>Why does each call get its own conversation thread?</p><div class="opts">
+    <button class="opt" type="button">Voice answers are shorter</button>
+    <button class="opt" type="button" data-ok>Overlapping writes to one thread can silently drop a turn</button>
+    <button class="opt" type="button">Threads have a size limit</button></div>
+    <p class="why">Without a lock, both turns read the same checkpoint and the later write wins. Separate threads remove the race; memories carry facts across.</p></div>
+   <div class="q"><p>Why is LiveKit's preemptive generation switched off?</p><div class="opts">
+    <button class="opt" type="button">It costs extra</button>
+    <button class="opt" type="button" data-ok>A discarded early answer still leaves history, shared-cache and memory writes behind</button>
+    <button class="opt" type="button">It only works in English</button></div>
+    <p class="why">Speculation is only safe without side effects. Finnie keeps the speed idea but limits early work to steps that write nothing.</p></div>
+  </div>
+ </div>
+</section>
+
+<!-- 9 -->
+<section class="band alt" id="s9">
+ <div class="wrap">
+  <header class="sh"><span class="wp">9</span><div><p class="when">November 10 to 17, 2026</p><h2>Voice latency: every second of silence counts</h2></div></header>
+  <div class="cols">
+   <div>
+    <p>On a call, the number that matters is <strong>time to first audio, as heard</strong>. The spike measured each step of a turn and then tried one lever at a time, keeping only what the numbers supported.</p>
+    <div class="scroll"><table class="stack">
+     <thead><tr><th>Lever</th><th>Before</th><th>After</th></tr></thead>
+     <tbody>
+      <tr><td data-l="Lever">Turn off the model's silent thinking (voice only)</td><td data-l="Before">Goals answer's first text 9.8 s</td><td data-l="After">0.5 to 0.6 s</td></tr>
+      <tr><td data-l="Lever">Haiku 5.5 for the classifier</td><td data-l="Before">Sonnet 5: p50 1.48 s, 44/44 right</td><td data-l="After">p50 1.03 s, 44/44 right</td></tr>
+      <tr><td data-l="Lever">Short spoken answers (about 60 words)</td><td data-l="Before">2,400 to 4,700 characters; 1 to 3 minutes to listen</td><td data-l="After">450 to 680 characters; 15 to 25 s</td></tr>
+      <tr><td data-l="Lever">Text-to-speech model</td><td data-l="Before">Eleven v3: first audio 0.34 s</td><td data-l="After">Flash v2.5 kept: 0.19 s</td></tr>
+      <tr><td data-l="Lever">Filler line on slow routes</td><td data-l="Before">Silence while data loads</td><td data-l="After">"Let me check the latest market numbers." within about 2 s</td></tr>
+     </tbody></table></div>
+    <p>Measuring also found bugs. Every streamed answer was sent <strong>three times</strong>, on the chat page too: the token stream also forwarded the finished message, and the last step sent the whole answer again. And "How is Apple doing?" got "I don't have a live quote for Apple", because only uppercase symbols were recognised. The classifier now returns tickers for named companies in the same call.</p>
+    <p>Later changes started classifying the transcript the moment it arrives, ran loading the user's data alongside the classifier, and pushed the first sentence to speech without waiting for the next one to begin.</p>
+   </div>
+   <div class="side">
+    <div class="panel ana"><h4>Analogy: the good waiter</h4><p>"I'll bring you water while the kitchen starts." The meal takes as long, but the wait feels shorter. A filler line works the same way, as long as it describes what is really happening. Long answers are like reading a newspaper article aloud: correct, and unbearable on the radio.</p></div>
+    <div class="panel dec"><h4>Decision and trade-off</h4><dl><dt>Chosen</dt><dd>Thinking off and Haiku, for voice only.</dd><dt>Not done</dt><dd>Chat still waits about 9 s on goals answers; switching it off there could change quality, so it waits for the quality evals.</dd><dt>Honest about the set</dt><dd>Both models scored 44/44. That proves the set is too small to separate them, not that they're equal.</dd><dt>Targets</dt><dd>A 1.8 s target for Q&amp;A "as heard" can't be met while end-of-turn detection and transport alone take about 1.5 s. Decide what a target measures.</dd></dl></div>
+   </div>
+  </div>
+  <figure>
+   <div class="panel">
+    <div class="stackbar" role="img" aria-label="A typical Q&amp;A turn of about 4.3 seconds: end of turn 1.1, classifier 1.0, first sentence 1.25, speech 0.25, transport and the rest about 0.7">
+     <div style="flex:1.1;background:#bfe3ee">1.1 s</div><div style="flex:1;background:#f0b98d">1.0 s</div><div style="flex:1.25;background:#f59ac6">1.25 s</div><div style="flex:.25;background:#d8dccb"></div><div style="flex:.7;background:#e9ecdf">0.7 s</div>
+    </div>
+    <div class="stackkey"><span style="--c:#bfe3ee">Deciding the user has finished</span><span style="--c:#f0b98d">Classifier</span><span style="--c:#f59ac6">Agent's first sentence</span><span style="--c:#d8dccb">Speech starts, 0.25 s</span><span style="--c:#e9ecdf">Transport and the rest</span></div>
+    <p style="margin:10px 0 0;font-size:15px">Questions that need live data add another 2 to 4 s of fetching, which is where the filler line earns its place.</p>
+   </div>
+   <figcaption>Where about 4.3 s of a typical voice Q&amp;A turn went on November 11, rounded from the session's measurements.</figcaption>
+  </figure>
+  <div class="quiz">
+   <h3>Check yourself</h3><p class="tally">0 of 3 answered</p>
+   <div class="q"><p>Which single change cut goals answers' wait the most?</p><div class="opts">
+    <button class="opt" type="button">A faster speech voice</button>
+    <button class="opt" type="button" data-ok>Turning off the model's silent thinking for voice</button>
+    <button class="opt" type="button">Shorter answers</button></div>
+    <p class="why">The model thought for about 9 s before writing anything. Shorter answers mainly shortened everything after the first sentence.</p></div>
+   <div class="q"><p>Haiku and Sonnet both route 44 of 44 test questions correctly. What follows?</p><div class="opts">
+    <button class="opt" type="button">Switch chat to Haiku today</button>
+    <button class="opt" type="button" data-ok>Use Haiku where speed matters most, and grow the test set before switching chat</button>
+    <button class="opt" type="button">The evals are broken</button></div>
+    <p class="why">A perfect score on both means the set can't tell them apart. More and harder cases are needed before a wider switch.</p></div>
+   <div class="q"><p>A filler line doesn't make the answer arrive sooner. Why use one?</p><div class="opts">
+    <button class="opt" type="button">To fill the transcript</button>
+    <button class="opt" type="button" data-ok>Silence is what callers notice; a true line shrinks the perceived wait</button>
+    <button class="opt" type="button">It's required for compliance</button></div>
+    <p class="why">Perceived latency is a real metric. The rule: the line must say what Finnie is actually doing. (Section 11 shows what happened when it played every turn.)</p></div>
+  </div>
+ </div>
+</section>
+
+<!-- 10 -->
+<section class="band" id="s10">
+ <div class="wrap">
+  <header class="sh"><span class="wp">10</span><div><p class="when">November 16 to 17, 2026</p><h2>Voice safety, failures and evals: plan for the bad call</h2></div></header>
+  <div class="cols">
+   <div>
+    <p>The "Safeguards" stage was built in pieces, each its own PR: join checks, tokens and limits, interruptions and failures, memory and amounts, evals, the page, deployment and monitoring. Voice went live for an internal allowlist on November 17.</p>
+    <h3>Guard rails around a call</h3>
+    <ul>
+     <li><strong>Access:</strong> an empty voice allowlist lets nobody in, the opposite of the app's allowlist: a safer default for a new feature. Tokens join one room, publish the microphone only, and expire after 10 minutes unused; 30 minutes a day per user, one call at a time.</li>
+     <li><strong>Limits:</strong> 20-minute calls with a spoken two-minute warning, "Are you still there?" after 90 s of silence and a hang-up at 120 s, 60 turns at most.</li>
+     <li><strong>One way to end:</strong> live tests found that after a hang-up LiveKit kept the job alive about 20 s and shutdown callbacks never ran, so minutes went uncounted. Every ending now goes through one close handler.</li>
+    </ul>
+    <h3>Interruptions and failures</h3>
+    <ul>
+     <li>When the caller cuts in, the answer still finishes and is saved; what they actually heard goes into the next turn's prompt.</li>
+     <li>The "not a recommendation" line is decided in code from the classifier's route and spoken before the answer, so the model can't skip it.</li>
+     <li>No first words by 8 s: "This is taking longer than usual". Errors become an apology, never error text. No transcript for a while: "I'm having trouble hearing you", then a polite hang-up.</li>
+     <li>If ElevenLabs fails, a <strong>second vendor</strong> (Deepgram's Aura voice) takes over. Circuit breakers live in Redis because each call is its own short-lived process.</li>
+     <li>Memories from calls need more confidence than chat (0.9 versus 0.8), and turns where Deepgram was unsure of the transcript are skipped: a misheard "retire at sixty" must not become "16".</li>
+     <li>Dollar amounts stay off the speaker by default; users opt in with "Speak amounts". (How the screen kept its figures took until stop 13.)</li>
+    </ul>
+    <h3>What the evals found</h3>
+    <p>Speech-to-text tests on 71 finance phrases spoken six ways cut word error from 7.1% to 2.7%, with key terms right 99.1% of the time (from 88.7%), by adding key terms (REIT was heard as "reeds", I bonds as "Eyebombs") and a clean-up step ("four zero one k" becomes 401(k)). Simulated calls found that "uh-huh" stopped Finnie and was answered as a question, so LiveKit's adaptive interruption model was turned on; that "Stop." and "What's the exact dollar amount?" were refused as off-topic, so the classifier now sees the previous turn; and that discreet mode told callers figures were "on your screen" when the screen had none. The first fix only stopped saying "on your screen"; the full fix came with tester feedback on December 2.</p>
+   </div>
+   <div class="side">
+    <div class="panel ana"><h4>Analogy: testing a car</h4><p>Parts are tested on a bench every day (unit tests), the engine on a dynamometer (text evals), and only before release does someone drive it on a real road (simulated calls). A backup must fail independently: a spare generator on the same broken power line is no backup.</p></div>
+    <div class="panel dec"><h4>Decision and trade-off</h4><dl><dt>Chosen</dt><dd>A backup voice from a different company.</dd><dt>Given up</dt><dd>A consistent voice: callers hear a change of voice during an outage.</dd><dt>Chosen</dt><dd>Discreet amounts by default.</dd><dt>Given up</dt><dd>Convenience; users opt in with "Speak amounts", per call or as a default.</dd><dt>Known cost</dt><dd>A worker pool gets 10 s to shut down, so every deploy drops calls in progress.</dd></dl></div>
+   </div>
+  </div>
+  <figure>
+   <div class="panel"><div class="pyr">
+    <div><b>5. Simulated calls over real audio</b>about $1.50 for all scenarios; before releases only</div>
+    <div><b>4. Latency from logs</b>free; p50 and p95 per step and turn type</div>
+    <div><b>3. Speech-to-text accuracy</b>a few cents, cached; only when speech settings change</div>
+    <div><b>2. Voice routing and answers</b>model tokens only; a Haiku judge rates naturalness</div>
+    <div><b>1. Speech-shaping unit tests</b>free, run in CI on every PR: no markdown, no written disclaimer spoken, amounts as chosen, "$1.2M" said as "1.2 million dollars"</div>
+   </div></div>
+   <figcaption>Five eval layers, cheapest and most frequent at the base. Voice reuses the chat graph, so only what is new about voice needs audio.</figcaption>
+  </figure>
+  <div class="quiz">
+   <h3>Check yourself</h3><p class="tally">0 of 3 answered</p>
+   <div class="q"><p>Why is the backup voice from a different vendor?</p><div class="opts">
+    <button class="opt" type="button">It's cheaper</button>
+    <button class="opt" type="button" data-ok>An outage at one vendor would take down both of its models</button>
+    <button class="opt" type="button">It sounds better</button></div>
+    <p class="why">The original design had a backup model from the same company. Once that model became the main voice, a same-vendor fallback no longer protected against the likeliest failure.</p></div>
+   <div class="q"><p>Why do call memories need more confidence than chat memories?</p><div class="opts">
+    <button class="opt" type="button">Calls are shorter</button>
+    <button class="opt" type="button" data-ok>A misheard sentence would become a wrong stored fact</button>
+    <button class="opt" type="button">Voice users share devices</button></div>
+    <p class="why">Typed text is what the user meant; a transcript is a guess. The stricter thresholds and the transcript-confidence check filter out guesses.</p></div>
+   <div class="q"><p>Which eval layer belongs in CI on every pull request?</p><div class="opts">
+    <button class="opt" type="button">Simulated calls</button>
+    <button class="opt" type="button" data-ok>Speech-shaping unit tests</button>
+    <button class="opt" type="button">Speech-to-text accuracy</button></div>
+    <p class="why">They are free, fast and deterministic. Paid or slow layers run when their inputs change or before a release.</p></div>
+  </div>
+ </div>
+</section>
+
+<!-- 11 -->
+<section class="band alt" id="s11">
+ <div class="wrap">
+  <header class="sh"><span class="wp">11</span><div><p class="when">November 24 to December 1, 2026</p><h2>Silent failures: an empty result is not a success</h2></div></header>
+  <div class="cols">
+   <div>
+    <p>A friend asked the voice agent about Anthropic a day after its IPO and got nothing useful. The investigation went past "the model doesn't know" and found four separate problems, three of them invisible.</p>
+    <ol>
+     <li><strong>The model's knowledge stops at its training cutoff.</strong> Only live data can answer about last week.</li>
+     <li><strong>NewsAPI had failed on every production call since launch.</strong> The stored key ended in a newline, so the HTTP library refused the header. Worse, the error text contained the full key and sat in Cloud Logging. The key was rotated and keys are now stripped of whitespace.</li>
+     <li><strong>Three of four backup feeds were dead</strong> (a host that no longer resolves, a 404, a 403). The feed library returns an empty feed instead of raising, so the circuit breaker counted every failure as a success, and the agent got five unrelated headlines.</li>
+     <li><strong>No way to look up a new listing.</strong> Tickers came from the model's memory, and the news and Q&amp;A agents ignored the ones the classifier found. The classifier now also returns company names, and a Yahoo Finance search finds new listings with their latest news (about 0.4 s, cached 15 minutes).</li>
+    </ol>
+    <h3>The filler that played every time</h3>
+    <p>On December 1 a user found "Let me check the latest market numbers. This isn't a recommendation to buy or sell." before every market answer. The function that chose those lines had no memory of the call, so both lines now play once per call. A senior-style review of that PR then found an edge case: a line was marked "said" when it was <em>sent</em> to speech, so if the caller cut in during it, they never heard it at all. Now a line counts as said only if it appears in what was actually heard.</p>
+   </div>
+   <div class="side">
+    <div class="panel ana"><h4>Analogy: the smoke detector</h4><p>A detector with a dead battery whose light still glows green is worse than no detector, because you stop checking. An empty feed counted as a success is that green light.</p></div>
+    <div class="panel dec"><h4>Decision and trade-off</h4><dl><dt>Chosen</dt><dd>The spoken "not a recommendation" line once per call.</dd><dt>Given up</dt><dd>Hearing it before every answer about a stock; the written disclaimer still appears every turn. This was flagged as the owner's compliance call, not decided quietly.</dd><dt>Chosen</dt><dd>One extra lookup per question naming a company.</dd><dt>Gained</dt><dd>Answers about companies newer than the model.</dd></dl></div>
+   </div>
+  </div>
+  <figure>
+   <div class="dgbox"><svg class="dg" viewBox="0 0 780 210" role="img" aria-label="Before: a dead feed returns an empty result and the breaker records success. After: an HTTP error raises and the breaker records failure">
+    <defs><marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+    <text x="10" y="22" font-size="14" font-weight="800">Before</text>
+    <rect class="box" x="10" y="34" width="150" height="50" rx="8"/><text x="85" y="64" text-anchor="middle" font-size="13">Dead feed (404)</text>
+    <rect class="box" x="200" y="34" width="170" height="50" rx="8"/><text x="285" y="56" text-anchor="middle" font-size="13" font-weight="800">Feed library</text><text class="sub" x="285" y="73" text-anchor="middle" font-size="11">returns an empty feed</text>
+    <rect class="box bad" x="410" y="34" width="160" height="50" rx="8" style="stroke:var(--bad)"/><text x="490" y="56" text-anchor="middle" font-size="13" font-weight="800">Breaker</text><text class="sub" x="490" y="73" text-anchor="middle" font-size="11">records "success"</text>
+    <rect class="box" x="610" y="34" width="160" height="50" rx="8"/><text x="690" y="56" text-anchor="middle" font-size="13">Agent gets 5</text><text class="sub" x="690" y="73" text-anchor="middle" font-size="11">unrelated headlines</text>
+    <line class="ln" x1="160" y1="59" x2="198" y2="59" marker-end="url(#ar4)"/><line class="ln" x1="370" y1="59" x2="408" y2="59" marker-end="url(#ar4)"/><line class="ln" x1="570" y1="59" x2="608" y2="59" marker-end="url(#ar4)"/>
+    <text x="10" y="128" font-size="14" font-weight="800">After</text>
+    <rect class="box" x="10" y="140" width="150" height="50" rx="8"/><text x="85" y="170" text-anchor="middle" font-size="13">Dead feed (404)</text>
+    <rect class="box" x="200" y="140" width="170" height="50" rx="8"/><text x="285" y="162" text-anchor="middle" font-size="13" font-weight="800">Fetch with timeout</text><text class="sub" x="285" y="179" text-anchor="middle" font-size="11">raises on HTTP errors</text>
+    <rect class="box" x="410" y="140" width="160" height="50" rx="8" style="stroke:var(--good);stroke-width:2"/><text x="490" y="162" text-anchor="middle" font-size="13" font-weight="800">Breaker</text><text class="sub" x="490" y="179" text-anchor="middle" font-size="11">records failure, opens</text>
+    <rect class="box" x="610" y="140" width="160" height="50" rx="8"/><text x="690" y="162" text-anchor="middle" font-size="13">Other sources used</text><text class="sub" x="690" y="179" text-anchor="middle" font-size="11">Yahoo search, live feeds</text>
+    <line class="ln" x1="160" y1="165" x2="198" y2="165" marker-end="url(#ar4)"/><line class="ln" x1="370" y1="165" x2="408" y2="165" marker-end="url(#ar4)"/><line class="ln" x1="570" y1="165" x2="608" y2="165" marker-end="url(#ar4)"/>
+   </svg></div>
+   <figcaption>A failure the system can't see is a failure it can't route around. Making the error loud let the breaker do its job.</figcaption>
+  </figure>
+  <div class="quiz">
+   <h3>Check yourself</h3><p class="tally">0 of 3 answered</p>
+   <div class="q"><p>Why did the circuit breaker never open for the dead feeds?</p><div class="opts">
+    <button class="opt" type="button">Its threshold was too high</button>
+    <button class="opt" type="button" data-ok>The library returned an empty feed instead of an error, so each call counted as a success</button>
+    <button class="opt" type="button">Breakers don't cover news</button></div>
+    <p class="why">A breaker can only count what it's told. Fetching with a timeout and raising on HTTP errors made dead feeds visible.</p></div>
+   <div class="q"><p>A stored API key ended with a newline. What went wrong?</p><div class="opts">
+    <button class="opt" type="button">Nothing; whitespace is ignored</button>
+    <button class="opt" type="button" data-ok>Every call failed, and the error message leaked the key into logs</button>
+    <button class="opt" type="button">The key was billed twice</button></div>
+    <p class="why">Store secrets with <code>printf '%s'</code> (no newline), strip them on load, and treat logs as a place secrets can leak. A leaked key gets rotated.</p></div>
+   <div class="q"><p>When should a "say once per call" line be marked as said?</p><div class="opts">
+    <button class="opt" type="button">When it's generated</button>
+    <button class="opt" type="button">When it's sent to the speech engine</button>
+    <button class="opt" type="button" data-ok>When it appears in what the caller actually heard</button></div>
+    <p class="why">If the caller interrupts, a line sent but not heard must play again next time. The fix checks the heard text LiveKit reports.</p></div>
+  </div>
+ </div>
+</section>
+
+<!-- 12 -->
+<section class="band" id="s12">
+ <div class="wrap">
+  <header class="sh"><span class="wp">12</span><div><p class="when">December 1, 2026</p><h2>Choosing what to build next: play to your strengths</h2></div></header>
+  <div class="cols">
+   <div>
+    <p>A market scan of finance voice assistants found three groups: bank assistants (strong on account data), money coaches (personality, budgeting) and advisor tools (call summaries). Finnie can't compete on account data, and its no-recommendation rule rules out trading features. It leads in three ways: exact numbers from the planning engine, memory across sessions, and privacy with discreet amounts. The recommended features build on those. The owner chose the order: recap, then "what if", then briefing; all three merged and deployed the same day.</p>
+    <h3>Call recap and Continue in chat</h3>
+    <p>At hang-up, Haiku writes a summary card: topics, terms explained, follow-up questions, never buy or sell actions. It costs about $0.0003 a call. The close handler runs memory saves, then the recap, then the call's cost summary, so the recap's tokens are counted. "Continue in chat" makes the call's thread the chat conversation, and only on the user's click.</p>
+    <h3>"What if" planning</h3>
+    <p>A small model reads "what if we have a kid in 2028?" into structured events, using only what the user said. The planning engine projects the saved plan with and without it, and the model is told to <strong>quote the figures, never recompute them</strong>; defaults it assumed are listed. Live checks on a sample plan: a child in 2028, 39.4% less by 65; a $15,000 raise, 49.5% more; a $500,000 house in 2030, 94.4% less. The eval caught the model calling 49.5% "nearly doubles", and the house figure exposed a modelling gap (the engine counts the mortgage but not the home's value), left to the owner to decide.</p>
+    <h3>Personal briefing</h3>
+    <p>"Brief me" became a seventh agent: index moves, the user's largest holdings and their news, one macro reading and one headline, fetched together. A feed that fails is left out; it never fails the turn. Single-topic questions still go to their specialists.</p>
+   </div>
+   <div class="side">
+    <div class="panel ana"><h4>Analogy: narrator and accountant</h4><p>The model is the narrator, the planning engine the accountant. The narrator reads the accountant's figures aloud in plain words and isn't allowed to redo the sums, even when it thinks it can.</p></div>
+    <div class="panel dec"><h4>Decision and trade-off</h4><dl><dt>Chosen</dt><dd>The "not a recommendation" line before every briefing, holdings or not.</dd><dt>Why</dt><dd>A briefing always mentions index funds, and checking holdings mid-call would add a lookup.</dd><dt>Still open</dt><dd>None of the three had been tried on a real call in a browser, and no simulated-call scenarios covered them yet. Done in code is not done in production.</dd></dl></div>
+   </div>
+  </div>
+  <figure>
+   <div class="panel"><div class="flow"><span>"What if we have a kid in 2028?"</span><b>→</b><span>Small model fills a scenario: events by year, only what was said</span><b>→</b><span class="k">Planning engine: plan with and without</span><b>→</b><span>Exact figures + chart</span><b>→</b><span>Model quotes, never recomputes</span></div></div>
+   <figcaption>The pattern from section 1, five months later: language in, structure out, numbers from code, language back.</figcaption>
+  </figure>
+  <div class="quiz">
+   <h3>Check yourself</h3><p class="tally">0 of 3 answered</p>
+   <div class="q"><p>In a "what if" answer, who computes the numbers?</p><div class="opts">
+    <button class="opt" type="button">The answering model, carefully</button>
+    <button class="opt" type="button" data-ok>The planning engine; the model quotes them</button>
+    <button class="opt" type="button">The classifier</button></div>
+    <p class="why">The model's job is to understand the question and explain the result. An eval fails if wording drifts from the figures, as with "nearly doubles".</p></div>
+   <div class="q"><p>Why does the recap run after memory saves and before the cost summary?</p><div class="opts">
+    <button class="opt" type="button">Alphabetical order</button>
+    <button class="opt" type="button" data-ok>So the recap's model tokens are included in the call's cost</button>
+    <button class="opt" type="button">Memories need the recap</button></div>
+    <p class="why">Order of operations in a shutdown path decides what gets measured. The cost line is the last thing written for a call.</p></div>
+   <div class="q"><p>One of the briefing's data feeds fails. What happens?</p><div class="opts">
+    <button class="opt" type="button">The whole briefing fails</button>
+    <button class="opt" type="button" data-ok>That item is left out and the rest of the briefing is still given</button>
+    <button class="opt" type="button">Finnie retries until it works</button></div>
+    <p class="why">Fetches run in parallel, and a failing task yields nothing plus a warning. Partial answers beat no answer, as long as nothing is made up to fill the gap.</p></div>
+  </div>
+ </div>
+</section>
+
+<!-- 13 -->
+<section class="band alt" id="s13">
+ <div class="wrap">
+  <header class="sh"><span class="wp">13</span><div><p class="when">December 2, 2026</p><h2>Real feedback: check every complaint against the logs</h2></div></header>
+  <div class="cols">
+   <div>
+    <p>A friend tried Finnie on the web and on his phone and sent nine suggestions. Rather than fixing them in the order written, the session checked each one against the code and against his session in the production logs (half an hour that morning), then sorted them: bugs with a confirmed cause, a likely cause, smaller gaps, and product decisions.</p>
+    <h3>What the logs showed</h3>
+    <ul>
+     <li><strong>"NVDA and NFLX aren't indexed."</strong> The classifier had correctly found <code>GOOGL, AMZN, NFLX, NVDA</code>. Then the market agent kept only the first three tickers, and the company lookup stopped at three, without saying so. The model filled the gap by calling the stock "not indexed". Now up to 8 tickers are priced and 6 companies looked up; the rate-limited RSI indicator stays at 3, and anything still skipped is <strong>named to the model</strong> with an instruction to offer a separate lookup.</li>
+     <li><strong>Starter pills unreadable.</strong> The newer Streamlit cut button labels to one line with "…". A few lines of CSS let them wrap, and phones show 4 pills instead of 8.</li>
+     <li><strong>Chat lost on another device.</strong> The chat page chose its conversation once per browser session and never checked again, so a "New chat" on one device left the other writing to the old thread. The logs fit: a follow-up was refused 20 seconds after the previous answer because the classifier saw "no prior conversation". The page now re-reads the saved active conversation on every run and reloads it before each question.</li>
+     <li><strong>"Show the amount in numbers."</strong> With spoken amounts off, the model wrote no figures at all, and that one answer fed both the speech and the card on screen. So "it's on your screen" pointed at nothing. Now the model writes each figure in square brackets; the screen keeps them and speech drops them, even when a bracket arrives split across streamed pieces.</li>
+     <li><strong>Found by reading the logs:</strong> the portfolio analysis ran <strong>8 times in 30 seconds</strong>, each a full Sonnet call. The button sat on one sub-tab and the result appeared on another, so nothing visible happened and he kept tapping. Holdings and analysis are now one page, only one analysis runs at a time, and the result is kept across reruns.</li>
+     <li><strong>"Consider my goals."</strong> Only the goals agent read the saved plan. Every agent now gets a one-line plan summary and the newest goal memories in the per-request block, and a goal typed on the Goals tab is saved as a memory.</li>
+    </ul>
+    <p>Two items were left to the owner as product decisions: making chat and voice one conversation (it reverses the "own thread per call" decision from stop 8, so it needs a design change and a real-call test), and one-tap chart periods. Fixes, README and tests (1,093 passing) went out as PR #70 and were deployed that morning, after checking that no voice call was in progress.</p>
+   </div>
+   <div class="side">
+    <div class="panel ana"><h4>Analogy: the waiter's notepad</h4><p>A customer orders four dishes and the waiter's pad only has room for three. The kitchen never sees the fourth and, asked about it, says "we don't serve that". The fix isn't only a bigger pad: the waiter must tell the kitchen "there was a fourth dish I couldn't write down".</p></div>
+    <div class="panel dec"><h4>Decision and trade-off</h4><dl><dt>Chosen</dt><dd>Price up to 8 tickers, but RSI only for 3.</dd><dt>Given up</dt><dd>Full indicators for every stock, to stay inside Alpha Vantage's free quota.</dd><dt>Not fixed</dt><dd>"S&amp;P" once resolving to a delisted ticker (it couldn't be reproduced) and a rare yfinance cache lock (fixing it meant touching the library's private internals).</dd><dt>Still unchecked</dt><dd>None of it had been tried in the signed-in app or on a real call; the session listed four quick checks to do after deploy.</dd></dl></div>
+   </div>
+  </div>
+  <figure>
+   <div class="panel">
+    <p style="font-weight:800;margin-bottom:8px">One answer, two outputs</p>
+    <div class="flow"><span>Model writes once: "Apple is up about three percent today [$156.67]"</span><b>→</b><span style="display:grid;gap:6px;border:0;background:none;padding:0"><span class="k">Screen keeps the bracket, so the exact figure is visible</span><span class="k">Speech drops it: "Apple is up about three percent today"</span></span></div>
+   </div>
+   <figcaption>When one generated text serves two channels, mark what belongs to only one of them and let code shape each output, instead of asking the model to leave things out of both.</figcaption>
+  </figure>
+  <div class="quiz">
+   <h3>Check yourself</h3><p class="tally">0 of 3 answered</p>
+   <div class="q"><p>The model said NVDA "isn't indexed". What was the real cause?</p><div class="opts">
+    <button class="opt" type="button">Yahoo Finance doesn't carry Nvidia</button>
+    <button class="opt" type="button" data-ok>The code kept only the first three tickers without telling the model, so it made up a reason</button>
+    <button class="opt" type="button">The classifier missed the ticker</button></div>
+    <p class="why">Silent truncation invites the model to invent an explanation. Whenever code drops something, say so in the context, by name.</p></div>
+   <div class="q"><p>Why did the portfolio analysis run 8 times in 30 seconds?</p><div class="opts">
+    <button class="opt" type="button">A retry loop in the code</button>
+    <button class="opt" type="button" data-ok>The result appeared on a hidden sub-tab, so nothing seemed to happen and the user kept tapping</button>
+    <button class="opt" type="button">Eight users clicked at once</button></div>
+    <p class="why">An invisible result causes repeat clicks, and each click was a paid model call. The fix shows the result under the button, allows one run at a time and keeps the result.</p></div>
+   <div class="q"><p>Why did starting a new chat on the laptop break the phone's conversation?</p><div class="opts">
+    <button class="opt" type="button">Phones can't use Postgres</button>
+    <button class="opt" type="button" data-ok>Each page chose its conversation once per session and never re-read the saved one</button>
+    <button class="opt" type="button">Google sign-in expired</button></div>
+    <p class="why">State cached in one place goes stale when another place changes the source of truth. A cheap re-read on every run keeps devices in step.</p></div>
+  </div>
+ </div>
+</section>
+
+<!-- cheat sheet -->
+<section class="band" id="sheet">
+ <div class="wrap">
+  <header class="sh"><span class="wp">★</span><div><p class="when">The whole route</p><h2>Cheat sheet: thirteen habits that kept coming back</h2></div></header>
+  <div class="scroll"><table class="stack">
+   <thead><tr><th>Habit</th><th>Where it showed up</th></tr></thead>
+   <tbody>
+    <tr><td data-l="Habit"><strong>Measure, then change</strong></td><td data-l="Where">The 11.4 s import (2), the 77-minute warm-up (7), the voice turn breakdown (9), feedback checked against logs (13)</td></tr>
+    <tr><td data-l="Habit"><strong>Numbers and safety rules live in code</strong></td><td data-l="Where">Planning engine (1, 12), sensitive-data filter (5), securities line from the route (10), bracketed figures shaped per channel (13)</td></tr>
+    <tr><td data-l="Habit"><strong>Fail open for shortcuts, closed for safety</strong></td><td data-l="Where">FAQ cache versus guardrail (3)</td></tr>
+    <tr><td data-l="Habit"><strong>Keep decisions reversible</strong></td><td data-l="Where">Fast-path flags (3), FAISS fallback (6), voice behind a flag and an allowlist (10)</td></tr>
+    <tr><td data-l="Habit"><strong>Stable first, changing last</strong></td><td data-l="Where">Prompt blocks (4); memories and voice instructions in the per-request block (5, 9)</td></tr>
+    <tr><td data-l="Habit"><strong>Identity comes from the server</strong></td><td data-l="Where">User ids and thread prefixes (5), call tokens and join checks (8, 10)</td></tr>
+    <tr><td data-l="Habit"><strong>Shared caches never hold personal or live answers</strong></td><td data-l="Where">Memories, live prices, voice answers, named companies (3, 5, 11)</td></tr>
+    <tr><td data-l="Habit"><strong>Speculate only without side effects</strong></td><td data-l="Where">Preemptive generation off; read-only prefetch (8)</td></tr>
+    <tr><td data-l="Habit"><strong>Cheapest test first</strong></td><td data-l="Where">Five eval layers; paid ones run only when their inputs change (10)</td></tr>
+    <tr><td data-l="Habit"><strong>An empty result is not a success</strong></td><td data-l="Where">Dead feeds, the guardrail that would refuse everything (2, 11)</td></tr>
+    <tr><td data-l="Habit"><strong>Never drop things silently</strong></td><td data-l="Where">Tickers cut to three, so the model invented "not indexed"; name what was skipped (13)</td></tr>
+    <tr><td data-l="Habit"><strong>Every bug gets a test that would have caught it</strong></td><td data-l="Where">List-shaped content (2), triple-sent stream (9), unheard preamble (11)</td></tr>
+    <tr><td data-l="Habit"><strong>Backups must fail independently</strong></td><td data-l="Where">A second speech vendor; breakers shared through Redis (10)</td></tr>
+   </tbody></table></div>
+  <p style="margin-top:22px">If you remember one sentence: <strong>let the model handle language and judgement, let code handle numbers, identity and safety, and measure everything you change.</strong></p>
+ </div>
+</section>
+
+<footer class="band">
+ <div class="wrap"><p><a href="./">All Finnie guides</a> <span class="md">·</span> <a href="https://github.com/vijaybhorems/finnie">Source on GitHub</a></p>
+<p>Built from the thirteen Claude Code session transcripts in the Finnie project between July 12 and December 2, 2026, with the project's CHANGELOG for PR numbers. Figures are quoted as they were measured in those sessions; the RRF example passages in section 6 are illustrative.</p></div>
+</footer>
+
+<script>
+{
+const stops=[["Jul 12","The baseline"],["Jul 21","Speed + model"],["Sep 18","Fast path"],["Sep 29","Prompt cache"],["Sep 30","Memory"],["Sep 30","Hybrid search"],["Oct 3","Cold starts"],["Nov 8","Voice design"],["Nov 11","Voice latency"],["Nov 16","Voice safety"],["Nov 24","Silent failures"],["Dec 1","What's next"],["Dec 2","Feedback"]];
+const box=document.getElementById('map');
+const s=document.getElementById('mapsvg');
+let seed=7;
+const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const wave=(x0,x1,y,amp,n)=>{let d='M'+x0+','+y;const st=(x1-x0)/n;for(let i=1;i<=n;i++){const x=x0+i*st;d+=' Q'+(x-st/2).toFixed(1)+','+(y+(i%2?-amp:amp)).toFixed(1)+' '+x.toFixed(1)+','+y.toFixed(1)}return d};
+const draw=()=>{
+ const W=box.clientWidth;
+ const vert=W<640;
+ const n=stops.length;
+ let H,pts=[];
+ if(vert){H=n*56+50;box.style.height=H+'px';for(let i=0;i<n;i++)pts.push([46+(i%2?14:0),36+i*56])}
+ else{H=330;box.style.height='';const m=Math.max(56,W*.05);for(let i=0;i<n;i++)pts.push([m+i*(W-2*m)/(n-1),H/2+(i%2?22:-22)+Math.sin(i*.9)*14])}
+ seed=7;
+ let g='';
+ g+='<rect width="'+W+'" height="'+H+'" fill="var(--sea)"/>';
+ if(vert){g+='<path d="M18,0 L'+(W)+',0 L'+W+','+H+' L18,'+H+' Z" fill="var(--bg)"/>'}
+ else{let top='M0,'+(H*.16),bot='';const steps=14;for(let i=0;i<=steps;i++){const x=i*W/steps;top+=' L'+x.toFixed(1)+','+(H*.14+rnd()*H*.08).toFixed(1)}for(let i=steps;i>=0;i--){const x=i*W/steps;bot+=' L'+x.toFixed(1)+','+(H*.8+rnd()*H*.1).toFixed(1)}g+='<path d="'+top+bot+' Z" fill="var(--bg)"/>'}
+ const cl=vert?[[30,W-10]]:[[0,W]];
+ for(let k=0;k<5;k++){const y=vert?0:H*(.28+k*.12);if(vert){const x=70+k*((W-90)/5);let d='M'+x+',0';const st=H/10;for(let i=1;i<=10;i++){const yy=i*st;d+=' Q'+(x+(i%2?-10:10))+','+(yy-st/2).toFixed(1)+' '+x+','+yy.toFixed(1)}g+='<path d="'+d+'" fill="none" stroke="var(--brown)" stroke-opacity=".28" stroke-width="1.2"/>'}else{g+='<path d="'+wave(cl[0][0],cl[0][1],y,8+k*2,Math.round(W/90))+'" fill="none" stroke="var(--brown)" stroke-opacity=".28" stroke-width="1.2"/>'}}
+ let d='M'+pts[0][0]+','+pts[0][1];
+ for(let i=1;i<n;i++){const [x0,y0]=pts[i-1],[x1,y1]=pts[i];if(vert){const my=(y0+y1)/2;d+=' C'+x0+','+my+' '+x1+','+my+' '+x1+','+y1}else{const mx=(x0+x1)/2;d+=' C'+mx+','+y0+' '+mx+','+y1+' '+x1+','+y1}}
+ g+='<path d="'+d+'" fill="none" stroke="var(--bg)" stroke-width="10" stroke-linecap="round"/>';
+ g+='<path id="route" d="'+d+'" fill="none" stroke="var(--route)" stroke-width="5" stroke-linecap="round"/>';
+ const fs=W<820&&!vert?12:14;
+ pts.forEach(([x,y],i)=>{
+  const [dt,name]=stops[i];
+  let lab='';
+  if(vert){lab='<text x="'+(x+24)+'" y="'+(y+5)+'" font-size="15"><tspan font-weight="800" fill="var(--brown)">'+dt+'</tspan><tspan dx="8" font-weight="800" fill="var(--ink)">'+name+'</tspan></text>'}
+  else{const up=i%2===0;const ty=up?y-40:y+34;lab='<text x="'+x+'" y="'+ty+'" text-anchor="middle" font-size="'+(fs-1)+'" font-weight="800" fill="var(--brown)">'+dt+'</text><text x="'+x+'" y="'+(ty+fs+3)+'" text-anchor="middle" font-size="'+fs+'" font-weight="800" fill="var(--ink)">'+name+'</text>'}
+  g+='<a href="#s'+(i+1)+'" aria-label="'+dt+': '+name+'"><circle cx="'+x+'" cy="'+y+'" r="14" fill="var(--bg)" stroke="var(--route)" stroke-width="3.5"/><text x="'+x+'" y="'+(y+5)+'" text-anchor="middle" font-size="13" font-weight="800" fill="var(--ink)">'+(i+1)+'</text>'+lab+'</a>';
+ });
+ s.setAttribute('viewBox','0 0 '+W+' '+H);
+ s.innerHTML='<g style="font-family:Overpass,system-ui,sans-serif;paint-order:stroke" stroke-linejoin="round">'+g+'</g>';
+ s.querySelectorAll('text').forEach(t=>{t.setAttribute('stroke','var(--bg)');t.setAttribute('stroke-width','4')});
+ const r=document.getElementById('route');
+ if(r&&!draw.done&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const L=r.getTotalLength();r.style.strokeDasharray=L;r.style.setProperty('--len',L);r.style.animation='draw 1.6s ease-out both';draw.done=true}
+};
+const ro=new ResizeObserver(draw);
+ro.observe(box);
+
+const total=document.getElementById('total');
+const quizzes=[...document.querySelectorAll('.quiz')];
+const all=quizzes.reduce((a,q)=>a+q.querySelectorAll('.q').length,0);
+const update=()=>{
+ let right=0,done=0;
+ quizzes.forEach(z=>{const qs=[...z.querySelectorAll('.q')];const d=qs.filter(q=>q.classList.contains('done'));const r=d.filter(q=>q.querySelector('.opt.right.chosen'));right+=r.length;done+=d.length;z.querySelector('.tally').textContent=d.length===qs.length?r.length+' of '+qs.length+' right':d.length+' of '+qs.length+' answered'});
+ total.textContent=right+' / '+all;
+};
+document.addEventListener('click',e=>{
+ const b=e.target.closest('.opt');
+ if(!b)return;
+ const q=b.closest('.q');
+ if(q.classList.contains('done'))return;
+ q.classList.add('done');
+ b.classList.add('chosen');
+ q.querySelectorAll('.opt').forEach(o=>{o.disabled=true;if(o.hasAttribute('data-ok'))o.classList.add('right')});
+ if(!b.hasAttribute('data-ok'))b.classList.add('wrong');
+ update();
+});
+document.getElementById('reset').addEventListener('click',()=>{
+ document.querySelectorAll('.q').forEach(q=>{q.classList.remove('done');q.querySelectorAll('.opt').forEach(o=>{o.disabled=false;o.classList.remove('right','wrong','chosen')})});
+ update();
+});
+update();
+}
+</script>
+</body>
+</html>

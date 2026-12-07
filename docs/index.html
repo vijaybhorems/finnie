@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finnie Guides</title>
+<meta name="description" content="Two beginner-friendly guides to Finnie, a multi-agent AI finance-education assistant: how it was built, and a walkthrough of its architecture and code.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Finnie Guides">
+<meta property="og:description" content="How a multi-agent AI finance assistant was built, and a map of its architecture and code.">
+<meta property="og:url" content="https://vijaybhorems.github.io/finnie/">
+<meta property="og:image" content="https://vijaybhorems.github.io/finnie/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f5ef,#0e1620);--ink:light-dark(#15212c,#e2e9ef);--mute:light-dark(#4d5b67,#9db0bf);--blue:light-dark(#1d4f86,#7fb2e8);--blue2:light-dark(#dbe6f2,#16304a);--org:light-dark(#d9571c,#ff8a4f);--mag:light-dark(#d6127e,#ff5fab);--panel:light-dark(#ffffff,#142130);--line:light-dark(#d6d9d0,#27394b)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Overpass,system-ui,sans-serif}
+.band{padding:clamp(32px,6vw,72px) max(5vw,16px)}
+.wrap{max-width:1040px;margin:0 auto}
+.hero{background:var(--blue2)}
+.kick{font-weight:800;color:var(--org);font-size:14px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 10px}
+h1{font-size:clamp(36px,6vw,58px);line-height:1.04;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font-size:24px;line-height:1.15;letter-spacing:-.01em;margin:0 0 8px}
+p{margin:0 0 14px}
+.lede{font-size:clamp(17px,1.8vw,20px);max-width:60ch;margin-top:16px}
+.cards{display:grid;gap:20px}
+@media(min-width:760px){.cards{grid-template-columns:1fr 1fr}}
+.card{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-top:6px solid var(--c);border-radius:12px;padding:22px 24px;text-decoration:none;color:var(--ink)}
+.card:hover,.card:focus-visible{outline:none;box-shadow:0 0 0 3px var(--c)}
+.card .tag{font-weight:800;font-size:14px;color:var(--c);margin-bottom:6px}
+.card ul{margin:6px 0 16px;padding-left:20px;font-size:16px}
+.card li{margin-bottom:4px}
+.card .go{margin-top:auto;font-weight:800;color:var(--c)}
+.order{margin-top:28px;font-size:16px;color:var(--mute)}
+footer{font-size:15px;color:var(--mute)}
+footer a{color:var(--blue)}
+.md{font-family:system-ui,-apple-system,sans-serif;font-weight:400}
+</style>
+</head>
+<body>
+<header class="band hero">
+<div class="wrap">
+<p class="kick">Finnie <span class="md">·</span> guides for beginner AI engineers</p>
+<h1>Learn how a multi-agent AI assistant is built</h1>
+<p class="lede">Finnie is an AI finance-education assistant: a LangGraph pipeline routes each question to one of seven specialist agents, grounded in a RAG knowledge base and live market data, available in a Streamlit chat and on voice calls. These two guides explain it from first principles, with analogies, diagrams and quizzes.</p>
+</div>
+</header>
+<main class="band">
+<div class="wrap">
+<div class="cards">
+<a class="card" href="finnie-field-guide.html" style="--c:var(--mag)">
+<span class="tag">The story <span class="md">·</span> 13 stops, July to December 2026</span>
+<h2>Finnie Field Guide</h2>
+<p>How Finnie was built, decision by decision: what was tried, what was measured, and what was given up.</p>
+<ul><li>Fast paths, prompt caching, memory, hybrid search</li><li>Cold starts and voice latency</li><li>Silent failures and what caught them</li><li>39 quiz questions, a glossary and a cheat sheet</li></ul>
+<span class="go">Read the field guide →</span>
+</a>
+<a class="card" href="finnie-code-walkthrough.html" style="--c:var(--blue)">
+<span class="tag">The map <span class="md">·</span> architecture and code</span>
+<h2>Finnie Code Walkthrough</h2>
+<p>A mental map of the whole system first, then a detail sheet for each of its fifteen components, with excerpts from the real code.</p>
+<ul><li>Seven layers and the repo, folder by folder</li><li>The life of a chat turn and a voice turn</li><li>Files to open, traps to avoid, tests to run</li><li>17 quiz questions and a first-day reading order</li></ul>
+<span class="go">Read the walkthrough →</span>
+</a>
+</div>
+<p class="order">New to the project? Read the walkthrough's Part 1 for the map, then the field guide for the why.</p>
+</div>
+</main>
+<footer class="band" style="padding-top:0">
+<div class="wrap"><p>Source code: <a href="https://github.com/vijaybhorems/finnie">github.com/vijaybhorems/finnie</a>. Finnie offers general financial education, not personal advice.</p></div>
+</footer>
+</body>
+</html>

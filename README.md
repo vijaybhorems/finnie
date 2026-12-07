@@ -1,5 +1,7 @@
 # Finnie — AI Finance Assistant 💹
 
+[![Finnie: an AI finance-education assistant, by chat and by voice. A question passes through the FAQ cache, hydrate and classify steps to one of seven agents.](docs/social-preview.png)](https://vijaybhorems.github.io/finnie/)
+
 A production-ready multi-agent AI system for democratizing financial education. Built with LangGraph, Claude Sonnet 5, Postgres + pgvector (FAISS when there is no database), and Streamlit, with optional voice calls over LiveKit (Deepgram speech in, ElevenLabs speech out).
 
 Try it out: https://gofinnie.ai/

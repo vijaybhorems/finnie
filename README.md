@@ -2,7 +2,7 @@
 
 A production-ready multi-agent AI system for democratizing financial education. Built with LangGraph, Claude Sonnet 5, Postgres + pgvector (FAISS when there is no database), and Streamlit, with optional voice calls over LiveKit (Deepgram speech in, ElevenLabs speech out).
 
-Try it out: https://finnie-app-eycr2lj5ga-uc.a.run.app/
+Try it out: https://gofinnie.ai/
 
 ## Guides
 

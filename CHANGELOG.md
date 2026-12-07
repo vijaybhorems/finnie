@@ -12,6 +12,7 @@ Without that line, the PR title is used, and the type is guessed from its first 
 ## Unreleased
 
 ### Added
+- Two illustrated guides to Finnie (how it was built, and an architecture and code walkthrough), hosted on GitHub Pages and linked from the README. ([#71](https://github.com/vijaybhorems/finnie/pull/71))
 - A personal briefing ("brief me") covering your holdings, the market, headlines and macro, in chat and on calls ([#69](https://github.com/vijaybhorems/finnie/pull/69))
 - "What if" questions in chat and on calls are answered with the planning engine's exact projections, with a chart ([#68](https://github.com/vijaybhorems/finnie/pull/68))
 - A written recap after each voice call, with Continue in chat ([#67](https://github.com/vijaybhorems/finnie/pull/67))
